@@ -79,7 +79,7 @@ export class PostEditor {
     });
   }
 
-  protected submit(event: Event): void {
+  protected async submit(event: Event): Promise<void> {
     event.preventDefault();
     const draft = {
       title: this.title(),
@@ -89,8 +89,8 @@ export class PostEditor {
     };
     const post = this.post();
     const failure = post
-      ? this.community.updatePost(post.id, draft)
-      : this.community.createPost(draft);
+      ? await this.community.updatePost(post.id, draft)
+      : await this.community.createPost(draft);
     this.error.set(failure);
     if (failure) return;
 

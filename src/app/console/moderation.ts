@@ -53,17 +53,17 @@ export class Moderation {
     return this.community.postById(comment.postId)?.title ?? 'deleted post';
   }
 
-  protected toggleComments(post: Post): void {
-    this.error.set(this.community.setCommentsClosed(post.id, !post.commentsClosed));
+  protected async toggleComments(post: Post): Promise<void> {
+    this.error.set(await this.community.setCommentsClosed(post.id, !post.commentsClosed));
   }
 
-  protected deletePost(post: Post): void {
-    this.error.set(this.community.deletePost(post.id));
+  protected async deletePost(post: Post): Promise<void> {
+    this.error.set(await this.community.deletePost(post.id));
     this.confirming.set(null);
   }
 
-  protected deleteComment(comment: Comment): void {
-    this.error.set(this.community.deleteComment(comment.id));
+  protected async deleteComment(comment: Comment): Promise<void> {
+    this.error.set(await this.community.deleteComment(comment.id));
     this.confirming.set(null);
   }
 }

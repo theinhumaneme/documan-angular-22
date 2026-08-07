@@ -113,7 +113,6 @@
                     target="_blank"
                     rel="noopener noreferrer"
                     [attr.aria-label]="'View ' + file.name"
-                    [attr.aria-disabled]="hasObject(file) ? null : 'true'"
                     >View</a
                   >
                   <a
@@ -123,7 +122,6 @@
                     class="file__act"
                     [href]="downloadUrl(file)"
                     [attr.aria-label]="'Download ' + file.name"
-                    [attr.aria-disabled]="hasObject(file) ? null : 'true'"
                     >Download</a
                   >
                 </span>

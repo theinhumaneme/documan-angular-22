@@ -326,22 +326,10 @@ export function formatDate(iso: string): string {
  * documan-java21 (`User`, `Post`, `Comment`, `Role`) so that the day the
  * endpoints ship, the types above the wire do not have to change.
  *
- * They are not served today. The deployed API answers only the catalogue —
- * department, year, semester, subject, file and search — and returns
- * `404 "No such endpoint"` for `/post`, `/comment`, `/user` and `/role`. Until
- * that changes, `community.ts` is what stands behind these types.
- *
- * Two deliberate departures from the entities, both to make state readable:
- *
- *   Votes and favourites are held as arrays of account ids — `upvotedBy`
- *   rather than a bare count. The entity models them the same way
- *   (`upvotedUsers`), but marks them `@JsonIgnore`, so the wire form gives a
- *   caller no way to render a count or to know whether the reader has already
- *   voted. Both are needed to draw the control, so both are kept.
- *
- *   `authorId` is a plain id, not a nested user. The entity's `user` is
- *   `@JsonIgnore` too; naming the author by id lets one account lookup serve a
- *   whole page of posts.
+ * Posts and comments are served: `community.ts` reads and writes them over
+ * `/post` and `/comment`. Accounts are not — there is no token to send until
+ * Azure AD lands, so `accounts.ts` still holds the directory in the browser and
+ * these `User` and `Role` shapes are what it will be replaced by.
  */
 
 export type RoleName = 'regular' | 'maintainer' | 'moderator' | 'admin';
@@ -396,49 +384,53 @@ export interface Account {
   favouriteFiles: FileItem[];
 }
 
+/**
+ * A post, exactly as `PostResponse` sends it.
+ *
+ * Votes and favourites arrive as tallies, not as the membership arrays the
+ * browser stand-in used to hold. The server keeps denormalised counters and has
+ * no reason to ship every voter's id to every reader; whether *you* voted comes
+ * from your own lists instead — see `Community.myVote`.
+ */
 export interface Post {
   id: number;
   title: string;
   /** The standfirst shown in the feed. Flask called this brief_description. */
   description: string;
   content: string;
-  authorId: number;
-  dateCreated: string;
-  dateModified: string;
+  upvoteCount: number;
+  downvoteCount: number;
+  favouriteCount: number;
   /** An author or moderator can close a thread without deleting it. */
   commentsClosed: boolean;
   /**
    * Raised onto the Announcements page as well as the feed. An admin's call —
    * a notice about the library itself, not course material.
-   *
-   * Posts written before this field existed are held in the browser without it,
-   * so read it as `announcement === true` rather than trusting it to be set.
    */
   announcement: boolean;
-  upvotedBy: number[];
-  downvotedBy: number[];
-  favouritedBy: number[];
+  authorId: number;
+  /** Denormalised by the server, so a feed row needs no second request. */
+  authorUsername: string;
+  dateCreated: string;
+  dateModified: string;
 }
 
 export interface Comment {
   id: number;
+  content: string;
+  upvoteCount: number;
+  downvoteCount: number;
   postId: number;
   authorId: number;
-  content: string;
+  authorUsername: string;
   dateCreated: string;
   dateModified: string;
-  upvotedBy: number[];
-  downvotedBy: number[];
 }
 
 /** Which way an account has voted on something, if at all. */
 export type Vote = 'up' | 'down' | null;
 
-export function voteOf(item: { upvotedBy: number[]; downvotedBy: number[] }, userId: number): Vote {
-  return item.upvotedBy.includes(userId) ? 'up' : item.downvotedBy.includes(userId) ? 'down' : null;
-}
-
 /** Net score. What the reader is actually shown next to the arrows. */
-export function scoreOf(item: { upvotedBy: number[]; downvotedBy: number[] }): number {
-  return item.upvotedBy.length - item.downvotedBy.length;
+export function scoreOf(item: { upvoteCount: number; downvoteCount: number }): number {
+  return item.upvoteCount - item.downvoteCount;
 }

@@ -1,27 +1,24 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { Comment, Post } from './api';
+import { HttpClient, httpResource } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { API, Comment, EMPTY_PAGE, MAX_PAGE_SIZE, Page, Post, Vote } from './api';
 import { Accounts } from './accounts';
-import { persisted } from './local';
 
 /**
- * The student blog: posts, comments, votes and favourites.
+ * The student blog: posts, comments, votes and favourites, over the API.
  *
- * Mirrors what `PostController` and `CommentController` expose in
- * documan-java21, so the day those endpoints are deployed this becomes a set
- * of HTTP calls and the screens above it do not change. The boundary is drawn
- * where the API draws it — accounts and roles live in `accounts.ts`, because
- * they are a different pair of controllers and a different concern.
+ * Reads are `httpResource` so a screen re-renders when the data arrives; writes
+ * are promises, because each is a command whose result the caller acts on. That
+ * is the split `LibraryApi` already uses, and it is the same reasoning: a
+ * resource is state a screen watches, a promise is something it does.
  *
- * Identity is not a parameter. `write`, `vote` and `favourite` read the author
- * from the session, the way the real endpoints will read it from a token
- * instead of today's `?userId=` query parameter. That keeps every caller out of
- * the business of passing an id around, and means no screen can attribute an
- * action to someone else.
+ * Every write ends in `refresh()`. Nothing here is optimistic — the server owns
+ * the vote tallies, and a count drawn before the server agreed with it is a
+ * number that jumps when the reload lands.
  *
- * Permission checks here shape the interface, they do not secure anything.
- * A store in the browser cannot enforce a rule against the person holding the
- * browser. They exist so that a reader is never shown a control that would
- * fail, and so the gates are in one place rather than repeated per template.
+ * Identity is still a query parameter. `?userId=` is what these endpoints take
+ * today; when Azure AD lands it becomes a bearer token and `me()` below is the
+ * only place that has to change.
  */
 
 /** What the post editor collects. */
@@ -33,146 +30,127 @@ export interface PostDraft {
   announcement: boolean;
 }
 
-const POSTS_KEY = 'documan.posts';
-const COMMENTS_KEY = 'documan.comments';
-
-/**
- * Seeded threads. Written as the kind of thing this audience actually posts —
- * a exam-shaped question, a correction to a set of notes, a warning about a
- * lab submission — so the feed can be judged as a feed rather than as lorem.
- */
-const SEED_POSTS: Post[] = [
-  {
-    id: 1,
-    title: 'Deadlock questions in Mid-2 come from the Coffman conditions, not the graphs',
-    description:
-      'Three years of Mid-2 papers ask you to name the four conditions and break one. The resource-allocation graphs barely appear.',
-    content: `Every Mid-2 paper since 2022 has opened with the same shape of question: state the four Coffman conditions, then say which one your chosen prevention strategy breaks.
-
-Mutual exclusion, hold and wait, no preemption, circular wait. Learn them as a list you can write from memory, because the marks are for naming them, not for explaining them.
-
-The resource-allocation graph questions people spend the most time on are worth four marks and have appeared twice in six papers. Banker's algorithm has appeared once, as a numerical.
-
-If you are short on time: the conditions, then safe-state versus unsafe-state, then the graphs last.`,
-    authorId: 3,
-    dateCreated: '2026-01-22T14:12:00Z',
-    dateModified: '2026-01-22T14:12:00Z',
-    commentsClosed: false,
-    announcement: false,
-    upvotedBy: [1, 2, 4, 5],
-    downvotedBy: [],
-    favouritedBy: [1, 4],
-  },
-  {
-    id: 2,
-    title: 'Unit 3 notes have the wrong SDT example on page 11',
-    description:
-      'The annotated parse tree for the expression grammar attributes the wrong production. Corrected version and what to write in the exam.',
-    content: `Page 11 of the Unit 3 syntax-directed translation notes gives an annotated parse tree where the synthesised attribute is attached to E -> E + T, but the value is computed from the wrong child.
-
-The tree in the notes reads E.val = E1.val + T.val with E1 pointing at the right-hand subtree. It should point at the left. Every worked example after it inherits the error, so if you learned it from that page your answers will be internally consistent and still wrong.
-
-The version in Aho is correct. I have uploaded a corrected page under CSE / III / I / CT if you want the same layout without the mistake.
-
-Worth checking before the exam rather than after.`,
-    authorId: 2,
-    dateCreated: '2026-02-03T09:40:00Z',
-    dateModified: '2026-02-04T11:05:00Z',
-    commentsClosed: false,
-    announcement: false,
-    upvotedBy: [1, 3],
-    downvotedBy: [5],
-    favouritedBy: [3],
-  },
-  {
-    id: 3,
-    title: 'Lab records are checked against the manual revision, so use R20',
-    description:
-      'Two batches lost marks last semester for submitting against an older manual. Check the revision on the cover before you write.',
-    content: `The OS lab manual on Documan has both the R19 and R20 revisions filed under the same subject. The experiment order changed between them: what is experiment 6 in R19 is experiment 8 in R20.
-
-Records are checked against R20. Two batches wrote against R19 last semester, got the right answers in the wrong order, and lost internal marks for it.
-
-Open the manual and check the revision on the cover page before you start writing. If the cover says R19, you have the wrong file.`,
-    authorId: 1,
-    dateCreated: '2026-02-11T17:30:00Z',
-    dateModified: '2026-02-11T17:30:00Z',
-    commentsClosed: true,
-    // Written by the admin and raised onto the Announcements page: a warning
-    // about how work is marked, which is the case the flag exists for.
-    announcement: true,
-    upvotedBy: [2, 3, 4, 5],
-    downvotedBy: [],
-    favouritedBy: [2, 3, 5],
-  },
-];
-
-const SEED_COMMENTS: Comment[] = [
-  {
-    id: 1,
-    postId: 1,
-    authorId: 2,
-    content:
-      'Adding to this: the 2024 paper asked for the conditions and then for a real example of each. Have one ready for hold and wait, it is the one people blank on.',
-    dateCreated: '2026-01-22T18:02:00Z',
-    dateModified: '2026-01-22T18:02:00Z',
-    upvotedBy: [1, 3],
-    downvotedBy: [],
-  },
-  {
-    id: 2,
-    postId: 1,
-    authorId: 4,
-    content: 'Checked against my 2023 paper and this holds. Thanks.',
-    dateCreated: '2026-01-23T07:15:00Z',
-    dateModified: '2026-01-23T07:15:00Z',
-    upvotedBy: [3],
-    downvotedBy: [],
-  },
-  {
-    id: 3,
-    postId: 2,
-    authorId: 3,
-    content:
-      'This caught me in the sessional. I had memorised the version from the notes and could not work out why the marks came back short.',
-    dateCreated: '2026-02-03T20:44:00Z',
-    dateModified: '2026-02-03T20:44:00Z',
-    upvotedBy: [1, 2],
-    downvotedBy: [],
-  },
-];
-
 @Injectable({ providedIn: 'root' })
 export class Community {
   private readonly accounts = inject(Accounts);
+  private readonly http = inject(HttpClient);
 
-  private readonly postStore = persisted<Post[]>(POSTS_KEY, SEED_POSTS);
-  private readonly commentStore = persisted<Comment[]>(COMMENTS_KEY, SEED_COMMENTS);
+  private me(): number | null {
+    return this.accounts.user()?.id ?? null;
+  }
+
+  /* --- Reads ----------------------------------------------------------- */
+
+  /**
+   * The feed. One page of up to a hundred, newest first — the same ceiling the
+   * subject page uses. Paging controls belong here the day a blog outgrows it.
+   */
+  private readonly postPage = httpResource<Page<Post>>(
+    () => ({
+      url: `${API}/post/all`,
+      params: { size: MAX_PAGE_SIZE, sort: 'dateCreated,desc' },
+    }),
+    { defaultValue: EMPTY_PAGE },
+  );
+
+  /**
+   * Every comment on the blog, not one thread's worth.
+   *
+   * `/comment/all` rather than a request per post: the feed shows a comment
+   * count on every row, and the moderation console ranks all comments by score.
+   * One page of a hundred serves both, where a request per post would be a
+   * request per row.
+   */
+  private readonly commentPage = httpResource<Page<Comment>>(
+    () => ({
+      url: `${API}/comment/all`,
+      params: { size: MAX_PAGE_SIZE, sort: 'dateCreated,desc' },
+    }),
+    { defaultValue: EMPTY_PAGE },
+  );
+
+  /**
+   * What the reader has voted on and starred.
+   *
+   * `PostResponse` carries tallies, not the list of who voted, so "have I
+   * upvoted this" cannot be read off a post. It comes from the reader's own
+   * lists instead, which is three more requests but keeps a page of posts from
+   * shipping every voter's id to every reader.
+   *
+   * Signed out, the request is skipped and every lookup answers "no".
+   */
+  private readonly myUpvotedPosts = this.votedPosts('UPVOTE');
+  private readonly myDownvotedPosts = this.votedPosts('DOWNVOTE');
+  private readonly myUpvotedComments = this.votedComments('UPVOTE');
+  private readonly myDownvotedComments = this.votedComments('DOWNVOTE');
+
+  private readonly myFavouritePostPage = httpResource<Page<Post>>(
+    () => {
+      const userId = this.me();
+      if (userId === null) return undefined;
+      return { url: `${API}/user/favourites/posts`, params: { userId, size: MAX_PAGE_SIZE } };
+    },
+    { defaultValue: EMPTY_PAGE },
+  );
+
+  private votedPosts(voteType: 'UPVOTE' | 'DOWNVOTE') {
+    return httpResource<Page<Post>>(
+      () => {
+        const userId = this.me();
+        if (userId === null) return undefined;
+        return {
+          url: `${API}/user/votes/posts`,
+          params: { userId, voteType, size: MAX_PAGE_SIZE },
+        };
+      },
+      { defaultValue: EMPTY_PAGE },
+    );
+  }
+
+  private votedComments(voteType: 'UPVOTE' | 'DOWNVOTE') {
+    return httpResource<Page<Comment>>(
+      () => {
+        const userId = this.me();
+        if (userId === null) return undefined;
+        return {
+          url: `${API}/user/votes/comments`,
+          params: { userId, voteType, size: MAX_PAGE_SIZE },
+        };
+      },
+      { defaultValue: EMPTY_PAGE },
+    );
+  }
+
+  /** True while the feed has not arrived, so a screen can show its skeleton. */
+  readonly loading = computed(() => this.postPage.isLoading() || this.commentPage.isLoading());
+
+  /** Set when the feed could not be read at all. */
+  readonly failed = computed(() => this.postPage.error() !== undefined);
 
   /** The feed: newest first. */
   readonly posts = computed(() =>
-    [...this.postStore()].sort((a, b) => b.dateCreated.localeCompare(a.dateCreated)),
+    [...this.postPage.value().content].sort((a, b) => b.dateCreated.localeCompare(a.dateCreated)),
   );
 
-  readonly comments = this.commentStore.asReadonly();
+  readonly comments = computed(() => this.commentPage.value().content);
 
   postById(id: number): Post | undefined {
-    return this.postStore().find((p) => p.id === id);
+    return this.posts().find((p) => p.id === id);
   }
 
   commentById(id: number): Comment | undefined {
-    return this.commentStore().find((c) => c.id === id);
+    return this.comments().find((c) => c.id === id);
   }
 
   /** A thread, oldest first — a conversation reads forwards. */
   commentsOn(postId: number): Comment[] {
-    return this.commentStore()
+    return this.comments()
       .filter((c) => c.postId === postId)
       .sort((a, b) => a.dateCreated.localeCompare(b.dateCreated));
   }
 
   countComments(postId: number): number {
-    return this.commentStore().filter((c) => c.postId === postId).length;
+    return this.comments().filter((c) => c.postId === postId).length;
   }
 
   postsBy(authorId: number): Post[] {
@@ -180,32 +158,43 @@ export class Community {
   }
 
   commentsBy(authorId: number): Comment[] {
-    return this.commentStore().filter((c) => c.authorId === authorId);
+    return this.comments().filter((c) => c.authorId === authorId);
   }
 
-  /**
-   * The posts raised onto the Announcements page, newest first.
-   *
-   * `=== true` rather than a plain truth test: posts written before the flag
-   * existed are already sitting in the reader's browser without the field.
-   */
-  readonly announcements = computed(() => this.posts().filter((p) => p.announcement === true));
+  /** The posts raised onto the Announcements page, newest first. */
+  readonly announcements = computed(() => this.posts().filter((p) => p.announcement));
+
+  /** Posts the reader has starred, newest first. */
+  readonly favourites = computed(() => this.myFavouritePostPage.value().content);
+
+  /* --- The reader's own state on an item -------------------------------- */
+
+  /** Which way the reader has voted on a post, if at all. */
+  myVoteOnPost(postId: number): Vote {
+    if (this.myUpvotedPosts.value().content.some((p) => p.id === postId)) return 'up';
+    if (this.myDownvotedPosts.value().content.some((p) => p.id === postId)) return 'down';
+    return null;
+  }
+
+  myVoteOnComment(commentId: number): Vote {
+    if (this.myUpvotedComments.value().content.some((c) => c.id === commentId)) return 'up';
+    if (this.myDownvotedComments.value().content.some((c) => c.id === commentId)) return 'down';
+    return null;
+  }
+
+  hasFavourited(postId: number): boolean {
+    return this.favourites().some((p) => p.id === postId);
+  }
+
+  /* --- Permission, which shapes the interface rather than securing it ---- */
 
   /**
-   * Whether the reader may raise a post onto the Announcements page.
-   *
    * An admin's call, not a moderator's: moderation is about what the blog may
    * carry, and this is about what the library says with its own voice.
    */
   mayAnnounce(): boolean {
     return this.accounts.isAdmin();
   }
-
-  /** Posts the reader has starred, newest first. */
-  readonly favourites = computed(() => {
-    const me = this.accounts.user();
-    return me ? this.posts().filter((p) => p.favouritedBy.includes(me.id)) : [];
-  });
 
   /**
    * Who may change this post: its author, or a moderator. Deleting someone
@@ -241,118 +230,136 @@ export class Community {
     return null;
   }
 
-  createPost(draft: PostDraft): string | null {
-    const me = this.accounts.user();
-    if (!me) return 'Sign in to write a post.';
+  /* --- Writes ----------------------------------------------------------- */
+
+  async createPost(draft: PostDraft): Promise<string | null> {
+    const userId = this.me();
+    if (userId === null) return 'Sign in to write a post.';
     if (!this.accounts.canPost()) return 'A moderator has not granted you posting yet.';
     const invalid = validate(draft);
     if (invalid) return invalid;
 
-    const now = new Date().toISOString();
-    this.postStore.update((list) => [
-      ...list,
-      {
-        id: Math.max(0, ...list.map((p) => p.id)) + 1,
-        title: draft.title.trim(),
-        description: draft.description.trim(),
-        content: draft.content.trim(),
-        authorId: me.id,
-        dateCreated: now,
-        dateModified: now,
-        commentsClosed: false,
-        // Read through the gate rather than from the draft, so a form that
-        // sends the flag without the standing to set it cannot raise a post.
-        announcement: this.mayAnnounce() && draft.announcement,
-        upvotedBy: [],
-        downvotedBy: [],
-        favouritedBy: [],
-      },
-    ]);
-    return null;
+    return this.run(() =>
+      firstValueFrom(
+        this.http.post<Post>(
+          `${API}/post`,
+          {
+            title: draft.title.trim(),
+            description: draft.description.trim(),
+            content: draft.content.trim(),
+            // Read through the gate rather than from the draft, so a form that
+            // sends the flag without the standing to set it cannot raise a post.
+            announcement: this.mayAnnounce() && draft.announcement,
+          },
+          { params: { userId } },
+        ),
+      ),
+    );
   }
 
-  updatePost(id: number, draft: PostDraft): string | null {
+  async updatePost(id: number, draft: PostDraft): Promise<string | null> {
     const post = this.postById(id);
     if (!post) return 'That post no longer exists.';
     if (!this.mayEditPost(post)) return 'You cannot edit this post.';
     const invalid = validate(draft);
     if (invalid) return invalid;
 
-    this.patchPost(id, {
-      title: draft.title.trim(),
-      description: draft.description.trim(),
-      content: draft.content.trim(),
-      dateModified: new Date().toISOString(),
-      // An editor who cannot announce leaves the flag as it was, rather than
-      // clearing a notice by saving a typo fix on someone else's post.
-      announcement: this.mayAnnounce() ? draft.announcement : post.announcement === true,
-    });
-    return null;
+    return this.run(() =>
+      firstValueFrom(
+        this.http.put<Post>(
+          `${API}/post`,
+          {
+            title: draft.title.trim(),
+            description: draft.description.trim(),
+            content: draft.content.trim(),
+            // The update takes every field, so both flags have to be restated.
+            // An editor who cannot announce leaves the flag as it was, rather
+            // than clearing a notice by saving a typo fix on someone else's post.
+            commentsClosed: post.commentsClosed,
+            announcement: this.mayAnnounce() ? draft.announcement : post.announcement,
+          },
+          { params: { postId: id } },
+        ),
+      ),
+    );
   }
 
-  deletePost(id: number): string | null {
+  async deletePost(id: number): Promise<string | null> {
     const post = this.postById(id);
     if (!post) return null;
     if (!this.mayDeletePost(post)) return 'You cannot delete this post.';
-    this.postStore.update((list) => list.filter((p) => p.id !== id));
-    // A comment on a deleted post has nothing to attach to.
-    this.commentStore.update((list) => list.filter((c) => c.postId !== id));
-    return null;
+    // The server cascades the comments; nothing to remove separately.
+    return this.run(() =>
+      firstValueFrom(this.http.delete<void>(`${API}/post`, { params: { postId: id } })),
+    );
   }
 
   /** Close or reopen a thread. The author's or a moderator's call. */
-  setCommentsClosed(id: number, closed: boolean): string | null {
+  async setCommentsClosed(id: number, closed: boolean): Promise<string | null> {
     const post = this.postById(id);
     if (!post) return 'That post no longer exists.';
     if (!this.mayEditPost(post)) return 'You cannot change this post.';
-    this.patchPost(id, { commentsClosed: closed });
-    return null;
+
+    return this.run(() =>
+      firstValueFrom(
+        this.http.put<Post>(
+          `${API}/post`,
+          {
+            title: post.title,
+            description: post.description,
+            content: post.content,
+            commentsClosed: closed,
+            announcement: post.announcement,
+          },
+          { params: { postId: id } },
+        ),
+      ),
+    );
   }
 
-  createComment(postId: number, content: string): string | null {
+  async createComment(postId: number, content: string): Promise<string | null> {
     const post = this.postById(postId);
     if (!post) return 'That post no longer exists.';
     const blocked = this.commentBlocked(post);
     if (blocked) return blocked;
     if (!content.trim()) return 'Write something first.';
 
-    const me = this.accounts.user()!;
-    const now = new Date().toISOString();
-    this.commentStore.update((list) => [
-      ...list,
-      {
-        id: Math.max(0, ...list.map((c) => c.id)) + 1,
-        postId,
-        authorId: me.id,
-        content: content.trim(),
-        dateCreated: now,
-        dateModified: now,
-        upvotedBy: [],
-        downvotedBy: [],
-      },
-    ]);
-    return null;
+    const userId = this.me()!;
+    return this.run(() =>
+      firstValueFrom(
+        this.http.post<Comment>(
+          `${API}/comment`,
+          { content: content.trim() },
+          { params: { userId, postId } },
+        ),
+      ),
+    );
   }
 
-  updateComment(id: number, content: string): string | null {
+  async updateComment(id: number, content: string): Promise<string | null> {
     const comment = this.commentById(id);
     if (!comment) return 'That comment no longer exists.';
     if (!this.mayEditComment(comment)) return 'You can only edit your own comments.';
     if (!content.trim()) return 'A comment cannot be empty.';
-    this.commentStore.update((list) =>
-      list.map((c) =>
-        c.id === id ? { ...c, content: content.trim(), dateModified: new Date().toISOString() } : c,
+
+    return this.run(() =>
+      firstValueFrom(
+        this.http.put<Comment>(
+          `${API}/comment`,
+          { content: content.trim() },
+          { params: { commentId: id } },
+        ),
       ),
     );
-    return null;
   }
 
-  deleteComment(id: number): string | null {
+  async deleteComment(id: number): Promise<string | null> {
     const comment = this.commentById(id);
     if (!comment) return null;
     if (!this.mayDeleteComment(comment)) return 'You cannot delete this comment.';
-    this.commentStore.update((list) => list.filter((c) => c.id !== id));
-    return null;
+    return this.run(() =>
+      firstValueFrom(this.http.delete<void>(`${API}/comment`, { params: { commentId: id } })),
+    );
   }
 
   /**
@@ -360,68 +367,76 @@ export class Community {
    *
    * Pressing the direction already chosen clears the vote, which is what every
    * arrow-pair in the wild does and saves needing a separate "unvote" control.
-   * The two remove endpoints on the API cover it.
+   * That is why the API has both a vote and a vote/remove endpoint.
    */
-  votePost(id: number, direction: 'up' | 'down'): void {
-    const me = this.accounts.user();
-    if (!me) return;
-    this.postStore.update((list) =>
-      list.map((p) => (p.id === id ? applyVote(p, me.id, direction) : p)),
-    );
-  }
-
-  voteComment(id: number, direction: 'up' | 'down'): void {
-    const me = this.accounts.user();
-    if (!me) return;
-    this.commentStore.update((list) =>
-      list.map((c) => (c.id === id ? applyVote(c, me.id, direction) : c)),
-    );
-  }
-
-  toggleFavourite(id: number): void {
-    const me = this.accounts.user();
-    if (!me) return;
-    this.postStore.update((list) =>
-      list.map((p) =>
-        p.id === id
-          ? {
-              ...p,
-              favouritedBy: p.favouritedBy.includes(me.id)
-                ? p.favouritedBy.filter((u) => u !== me.id)
-                : [...p.favouritedBy, me.id],
-            }
-          : p,
+  async votePost(id: number, direction: 'up' | 'down'): Promise<void> {
+    const userId = this.me();
+    if (userId === null) return;
+    const voteType = direction === 'up' ? 'UPVOTE' : 'DOWNVOTE';
+    const path = this.myVoteOnPost(id) === direction ? '/post/vote/remove' : '/post/vote';
+    await this.run(() =>
+      firstValueFrom(
+        this.http.post<Post>(`${API}${path}`, null, { params: { voteType, postId: id, userId } }),
       ),
     );
   }
 
-  private patchPost(id: number, changes: Partial<Post>): void {
-    this.postStore.update((list) => list.map((p) => (p.id === id ? { ...p, ...changes } : p)));
+  async voteComment(id: number, direction: 'up' | 'down'): Promise<void> {
+    const userId = this.me();
+    if (userId === null) return;
+    const voteType = direction === 'up' ? 'UPVOTE' : 'DOWNVOTE';
+    const path = this.myVoteOnComment(id) === direction ? '/comment/vote/remove' : '/comment/vote';
+    await this.run(() =>
+      firstValueFrom(
+        this.http.post<Comment>(`${API}${path}`, null, {
+          params: { voteType, commentId: id, userId },
+        }),
+      ),
+    );
   }
-}
 
-/**
- * Move an account's vote to `direction`, or clear it if that is where it
- * already was. Written generically over the two vote arrays so a post and a
- * comment do not need separate copies of the same three-way rule.
- */
-function applyVote<T extends { upvotedBy: number[]; downvotedBy: number[] }>(
-  item: T,
-  userId: number,
-  direction: 'up' | 'down',
-): T {
-  const wasUp = item.upvotedBy.includes(userId);
-  const wasDown = item.downvotedBy.includes(userId);
-  const repeat = direction === 'up' ? wasUp : wasDown;
-  return {
-    ...item,
-    upvotedBy: item.upvotedBy
-      .filter((u) => u !== userId)
-      .concat(direction === 'up' && !repeat ? [userId] : []),
-    downvotedBy: item.downvotedBy
-      .filter((u) => u !== userId)
-      .concat(direction === 'down' && !repeat ? [userId] : []),
-  };
+  async toggleFavourite(id: number): Promise<void> {
+    const userId = this.me();
+    if (userId === null) return;
+    const path = this.hasFavourited(id) ? '/post/favourite/remove' : '/post/favourite';
+    await this.run(() =>
+      firstValueFrom(
+        this.http.post<Post>(`${API}${path}`, null, { params: { postId: id, userId } }),
+      ),
+    );
+  }
+
+  /**
+   * Re-read everything a write could have changed.
+   *
+   * Deliberately broad. A vote moves a tally on the post, the reader's own vote
+   * lists and the moderation ranking; working out the narrowest correct
+   * invalidation for each write is how a cache goes subtly stale.
+   */
+  refresh(): void {
+    this.postPage.reload();
+    this.commentPage.reload();
+    this.myUpvotedPosts.reload();
+    this.myDownvotedPosts.reload();
+    this.myUpvotedComments.reload();
+    this.myDownvotedComments.reload();
+    this.myFavouritePostPage.reload();
+  }
+
+  /**
+   * Run a command, refresh, and turn a rejection into a sentence a screen can
+   * show. The message is deliberately plain: the endpoints answer with a
+   * problem detail the reader has no use for.
+   */
+  private async run(action: () => Promise<unknown>): Promise<string | null> {
+    try {
+      await action();
+      this.refresh();
+      return null;
+    } catch {
+      return 'That did not go through. Check your connection and try again.';
+    }
+  }
 }
 
 /** Field-level checks, in the order the editor reads. */

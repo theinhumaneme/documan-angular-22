@@ -19,7 +19,6 @@ import {
 } from '../api';
 import { Catalog } from '../catalog';
 import { Accounts } from '../accounts';
-import { SubjectCoursefiles } from '../coursefiles';
 
 /**
  * One subject's shelf: everything filed under `/CSE/III/I/OS`.
@@ -38,7 +37,6 @@ import { SubjectCoursefiles } from '../coursefiles';
 export class SubjectPage {
   private readonly catalog = inject(Catalog);
   private readonly accounts = inject(Accounts);
-  private readonly coursefiles = inject(SubjectCoursefiles);
 
   readonly dept = input<string>();
   readonly yr = input<string>();
@@ -91,20 +89,8 @@ export class SubjectPage {
     { defaultValue: EMPTY_PAGE },
   );
 
-  /**
-   * Everything filed against this subject: what the API returns, plus the
-   * coursefile paperwork, which has no column to live in on the server yet.
-   *
-   * Concatenated before grouping rather than handled separately, so there is one
-   * grouping rule instead of a second path to keep in step with it.
-   */
-  private readonly allFiles = computed(() => {
-    const subject = this.subject();
-    return [
-      ...this.files.value().content,
-      ...(subject ? this.coursefiles.forSubject(subject.id) : []),
-    ];
-  });
+  /** Everything the API has filed against this subject. */
+  private readonly allFiles = computed(() => this.files.value().content);
 
   protected readonly fileCount = computed(() => this.allFiles().length);
 
@@ -143,14 +129,7 @@ export class SubjectPage {
   }
 
   protected downloadUrl(file: FileItem): string {
-    // Coursefiles are seeded in the browser with no object behind them and no
-    // row for the API to sign, so both links stay inert rather than 404.
-    return this.hasObject(file) ? objectDownloadUrl(file.id) : '#';
-  }
-
-  /** False for the local coursefile stand-ins, which carry `objectURL: '#'`. */
-  protected hasObject(file: FileItem): boolean {
-    return file.objectURL !== '#';
+    return objectDownloadUrl(file.id);
   }
 
   /** Starring needs an account, and the control says so rather than vanishing. */

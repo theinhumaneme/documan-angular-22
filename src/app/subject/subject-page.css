@@ -156,13 +156,6 @@
   white-space: nowrap;
 }
 
-/* The coursefile stand-ins have no object behind them yet. The controls stay in
- * place — the group is real, the bytes are not — but they must not look live. */
-:host ::ng-deep .file__act[aria-disabled='true'] {
-  opacity: 0.45;
-  pointer-events: none;
-}
-
 /* The extension, set as data rather than drawn as an icon. Colour comes from
  * the tag's `contrast` severity in the preset; only the type is set here. */
 :host ::ng-deep .type-tag {

@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bySlug, departmentCode } from './catalog';
-import {
-  FileItem,
-  ROLE_RANK,
-  extensionOf,
-  formatSize,
-  groupFiles,
-  scoreOf,
-  voteOf,
-} from './api';
+import { FileItem, ROLE_RANK, extensionOf, formatSize, groupFiles, scoreOf } from './api';
 
 describe('departmentCode', () => {
   it('uses the code students actually say, not the initials', () => {
@@ -134,7 +126,6 @@ describe('groupFiles', () => {
   });
 });
 
-
 describe('ROLE_RANK', () => {
   it('ranks a maintainer above a regular and below a moderator', () => {
     expect(ROLE_RANK.regular).toBeLessThan(ROLE_RANK.maintainer);
@@ -151,18 +142,12 @@ describe('ROLE_RANK', () => {
   });
 });
 
-describe('voteOf and scoreOf', () => {
-  const item = { upvotedBy: [1, 2, 4], downvotedBy: [5] };
-
-  it('reports which way an account voted, if at all', () => {
-    expect(voteOf(item, 1)).toBe('up');
-    expect(voteOf(item, 5)).toBe('down');
-    expect(voteOf(item, 3)).toBeNull();
-  });
-
+describe('scoreOf', () => {
+  // Which way *you* voted is no longer readable from the item: the server sends
+  // tallies, and the reader's own vote comes from Community.myVoteOnPost.
   it('scores the difference, not the total', () => {
-    expect(scoreOf(item)).toBe(2);
-    expect(scoreOf({ upvotedBy: [], downvotedBy: [1, 2] })).toBe(-2);
-    expect(scoreOf({ upvotedBy: [], downvotedBy: [] })).toBe(0);
+    expect(scoreOf({ upvoteCount: 3, downvoteCount: 1 })).toBe(2);
+    expect(scoreOf({ upvoteCount: 0, downvoteCount: 2 })).toBe(-2);
+    expect(scoreOf({ upvoteCount: 0, downvoteCount: 0 })).toBe(0);
   });
 });

@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Textarea } from 'primeng/textarea';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
-import { Comment, formatDate, scoreOf, voteOf } from '../api';
+import { Comment, formatDate, scoreOf } from '../api';
 import { Accounts } from '../accounts';
 import { Community } from '../community';
 import { VoteControl } from './vote-control';
@@ -58,17 +58,13 @@ export class PostPage {
     return post ? scoreOf(post) : 0;
   });
 
-  protected readonly myVote = computed(() => {
-    const post = this.post();
-    const me = this.accounts.user();
-    return post && me ? voteOf(post, me.id) : null;
-  });
+  protected readonly myVote = computed(() =>
+    this.post() ? this.community.myVoteOnPost(this.id()) : null,
+  );
 
-  protected readonly starred = computed(() => {
-    const post = this.post();
-    const me = this.accounts.user();
-    return post && me ? post.favouritedBy.includes(me.id) : false;
-  });
+  protected readonly starred = computed(() =>
+    this.post() ? this.community.hasFavourited(this.id()) : false,
+  );
 
   protected readonly mayEdit = computed(() => {
     const post = this.post();
@@ -97,13 +93,13 @@ export class PostPage {
     this.community.toggleFavourite(this.id());
   }
 
-  protected toggleComments(): void {
+  protected async toggleComments(): Promise<void> {
     const post = this.post();
-    if (post) this.error.set(this.community.setCommentsClosed(post.id, !post.commentsClosed));
+    if (post) this.error.set(await this.community.setCommentsClosed(post.id, !post.commentsClosed));
   }
 
-  protected deletePost(): void {
-    const failure = this.community.deletePost(this.id());
+  protected async deletePost(): Promise<void> {
+    const failure = await this.community.deletePost(this.id());
     if (failure) {
       this.error.set(failure);
       this.confirming.set(null);
@@ -115,9 +111,9 @@ export class PostPage {
 
   /* --- The thread ----------------------------------------------------- */
 
-  protected addComment(event: Event): void {
+  protected async addComment(event: Event): Promise<void> {
     event.preventDefault();
-    const failure = this.community.createComment(this.id(), this.draft());
+    const failure = await this.community.createComment(this.id(), this.draft());
     this.error.set(failure);
     if (!failure) this.draft.set('');
   }
@@ -128,16 +124,16 @@ export class PostPage {
     this.confirming.set(null);
   }
 
-  protected saveEdit(): void {
+  protected async saveEdit(): Promise<void> {
     const id = this.editing();
     if (id === null) return;
-    const failure = this.community.updateComment(id, this.editDraft());
+    const failure = await this.community.updateComment(id, this.editDraft());
     this.error.set(failure);
     if (!failure) this.editing.set(null);
   }
 
-  protected deleteComment(id: number): void {
-    this.error.set(this.community.deleteComment(id));
+  protected async deleteComment(id: number): Promise<void> {
+    this.error.set(await this.community.deleteComment(id));
     this.confirming.set(null);
   }
 
@@ -161,8 +157,7 @@ export class PostPage {
   }
 
   protected myVoteOn(comment: Comment) {
-    const me = this.accounts.user();
-    return me ? voteOf(comment, me.id) : null;
+    return this.community.myVoteOnComment(comment.id);
   }
 
   protected mayEditComment(comment: Comment): boolean {
