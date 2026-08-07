@@ -1,0 +1,69 @@
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- Everything lives in #start so a single element can be pulled back to the
+     page measure; splitting across #start/#end puts them in separate
+     containers that cannot share one centred width. -->
+<p-toolbar styleClass="masthead">
+  <ng-template #start>
+    <div class="masthead__inner">
+      <a class="wordmark" routerLink="/">Documan</a>
+
+      <nav class="nav" aria-label="Sections">
+        <a
+          class="nav__link"
+          routerLink="/"
+          routerLinkActive="nav__link--here"
+          [routerLinkActiveOptions]="{ exact: true }"
+          >Library</a
+        >
+        <a class="nav__link" routerLink="/blog" routerLinkActive="nav__link--here">Student blog</a>
+        <a class="nav__link" routerLink="/announcements" routerLinkActive="nav__link--here"
+          >Announcements</a
+        >
+      </nav>
+
+      @if (signedIn()) {
+        <div class="account">
+          <button
+            pButton
+            severity="contrast"
+            type="button"
+            class="account__button"
+            aria-haspopup="true"
+            aria-controls="account-menu"
+            [attr.aria-label]="'Account: ' + user()!.username"
+            (click)="accountMenu.toggle($event)"
+          >
+            <span class="account__initials" aria-hidden="true">{{ initials() }}</span>
+            <span class="account__name">{{ user()!.username }}</span>
+          </button>
+          <p-menu #accountMenu id="account-menu" [model]="menu()" [popup]="true" />
+        </div>
+      } @else {
+        <div class="account">
+          <a class="nav__link" routerLink="/login">Log in</a>
+          <a pButton severity="contrast" routerLink="/register">Register</a>
+        </div>
+      }
+    </div>
+  </ng-template>
+</p-toolbar>
+
+<main id="main">
+  <router-outlet />
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <nav class="footer__links" aria-label="Documan">
+      <a routerLink="/">Library</a>
+      <a routerLink="/blog">Student blog</a>
+      <a routerLink="/announcements">Announcements</a>
+      <a routerLink="/terms">Privacy and terms</a>
+    </nav>
+    <div class="footer__notes">
+      <p class="data">© {{ year }} Documan</p>
+      <p class="data">Every subject has an address. Share the link, not the file.</p>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,217 @@
+@if (!post()) {
+  <section class="wrap">
+    <div class="state">
+      <h2>No post at this address</h2>
+      <p>It may have been deleted, or the link may be wrong.</p>
+      <p class="state__action">
+        <a pButton severity="contrast" routerLink="/blog">Back to the blog</a>
+      </p>
+    </div>
+  </section>
+} @else {
+  <section class="head-band">
+    <div class="wrap">
+      <span class="label head-band__eyebrow">
+        <a class="crumb" routerLink="/blog">Student blog</a>
+      </span>
+      <h1 class="head-band__title">{{ post()!.title }}</h1>
+      <p class="head-band__standfirst">{{ post()!.description }}</p>
+      <p class="byline">
+        @if (author(); as who) {
+          <a class="byline__author" [routerLink]="['/u', who.username]">{{ who.username }}</a>
+        } @else {
+          <span class="byline__author">account removed</span>
+        }
+        <span class="data">{{ formatDate(post()!.dateCreated) }}</span>
+        @if (post()!.dateModified !== post()!.dateCreated) {
+          <span class="data">edited {{ formatDate(post()!.dateModified) }}</span>
+        }
+      </p>
+    </div>
+  </section>
+
+  <section class="wrap article">
+    @if (error()) {
+      <p-message severity="error" styleClass="article__error">{{ error() }}</p-message>
+    }
+
+    <div class="article__grid">
+      <!-- The vote column sits beside the body on a wide screen and above it on
+           a phone, where a 3rem gutter would cost too much of the measure. -->
+      <div class="article__votes">
+        <app-vote-control
+          [score]="score()"
+          [mine]="myVote()"
+          [disabled]="!signedIn()"
+          (cast)="vote($event)"
+        />
+      </div>
+
+      <div class="article__body">
+        <div class="prose">{{ post()!.content }}</div>
+
+        <div class="actions">
+          <button
+            pButton
+            [severity]="starred() ? 'contrast' : 'secondary'"
+            [outlined]="!starred()"
+            type="button"
+            [disabled]="!signedIn()"
+            [attr.aria-pressed]="starred()"
+            (click)="toggleStar()"
+          >
+            {{ starred() ? 'Starred' : 'Star' }}
+          </button>
+
+          @if (mayEdit()) {
+            <a
+              pButton
+              severity="secondary"
+              [outlined]="true"
+              [routerLink]="['/blog', post()!.id, 'edit']"
+              >Edit</a
+            >
+            <!-- Solid, like the library's row actions: this changes the state of
+                 the thread for everyone, so it does not read as a link. -->
+            <button pButton severity="contrast" type="button" (click)="toggleComments()">
+              {{ post()!.commentsClosed ? 'Reopen comments' : 'Close comments' }}
+            </button>
+
+            <!-- Confirms in place: the button becomes the question. -->
+            @if (confirming() === 'post') {
+              <span class="confirm">
+                <span class="confirm__text">Delete this post and its comments?</span>
+                <button pButton severity="danger" type="button" (click)="deletePost()">
+                  Delete post
+                </button>
+                <button type="button" class="confirm__cancel" (click)="confirming.set(null)">
+                  Keep it
+                </button>
+              </span>
+            } @else {
+              <button pButton severity="danger" type="button" (click)="confirming.set('post')">
+                Delete
+              </button>
+            }
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap thread" id="comments">
+    <h2 class="label section-label">
+      {{ comments().length }} {{ comments().length === 1 ? 'comment' : 'comments' }}
+    </h2>
+
+    @if (commentBlocked(); as reason) {
+      <p class="thread__closed">
+        {{ reason }}
+        @if (!signedIn()) {
+          <a routerLink="/login">Log in</a>
+        }
+      </p>
+    } @else {
+      <form class="add" (submit)="addComment($event)">
+        <label class="form__field">
+          <span class="label">Add a comment</span>
+          <textarea
+            pTextarea
+            name="comment"
+            rows="3"
+            placeholder="Correct something, or add what you found."
+            [ngModel]="draft()"
+            (ngModelChange)="draft.set($event)"
+          ></textarea>
+        </label>
+        <button pButton severity="contrast" type="submit">Post comment</button>
+      </form>
+    }
+
+    @if (comments().length === 0) {
+      <p class="thread__empty">No comments yet.</p>
+    } @else {
+      <ul class="ledger">
+        @for (comment of comments(); track comment.id) {
+          <li class="comment">
+            <div class="comment__head">
+              @if (authorOf(comment); as who) {
+                <a class="comment__author" [routerLink]="['/u', who.username]">{{
+                  who.username
+                }}</a>
+              } @else {
+                <span class="comment__author">account removed</span>
+              }
+              @if (isPostAuthor(comment)) {
+                <span class="label comment__badge">Author</span>
+              }
+              <span class="data">{{ formatDate(comment.dateCreated) }}</span>
+              @if (comment.dateModified !== comment.dateCreated) {
+                <span class="data">edited</span>
+              }
+            </div>
+
+            @if (editing() === comment.id) {
+              <div class="comment__edit">
+                <textarea
+                  pTextarea
+                  rows="3"
+                  [attr.aria-label]="'Edit your comment'"
+                  [ngModel]="editDraft()"
+                  (ngModelChange)="editDraft.set($event)"
+                ></textarea>
+                <div class="form__actions">
+                  <button pButton severity="contrast" type="button" (click)="saveEdit()">
+                    Save comment
+                  </button>
+                  <button type="button" class="confirm__cancel" (click)="editing.set(null)">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <p class="comment__content">{{ comment.content }}</p>
+
+              <div class="comment__foot">
+                <app-vote-control
+                  layout="row"
+                  [score]="scoreOfComment(comment)"
+                  [mine]="myVoteOn(comment)"
+                  [disabled]="!signedIn()"
+                  (cast)="voteComment(comment.id, $event)"
+                />
+
+                @if (mayEditComment(comment)) {
+                  <button type="button" class="link-action" (click)="startEdit(comment)">
+                    Edit
+                  </button>
+                }
+                @if (mayDeleteComment(comment)) {
+                  @if (confirming() === comment.id) {
+                    <span class="confirm">
+                      <span class="confirm__text">Delete this comment?</span>
+                      <button
+                        type="button"
+                        class="link-action link-action--danger"
+                        (click)="deleteComment(comment.id)"
+                      >
+                        Delete
+                      </button>
+                      <button type="button" class="confirm__cancel" (click)="confirming.set(null)">
+                        Keep it
+                      </button>
+                    </span>
+                  } @else {
+                    <button type="button" class="link-action" (click)="confirming.set(comment.id)">
+                      Delete
+                    </button>
+                  }
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}

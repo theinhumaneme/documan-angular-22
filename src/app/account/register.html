@@ -1,0 +1,133 @@
+<section class="head-band">
+  <div class="wrap">
+    <span class="label head-band__eyebrow">Account</span>
+    <h1 class="head-band__title">Create an account</h1>
+    <p class="head-band__standfirst">
+      You can read and download the whole library without an account. One lets you comment, vote and
+      keep favourites.
+    </p>
+  </div>
+</section>
+
+<section class="wrap">
+  <form class="form" (submit)="submit($event)">
+    @if (error()) {
+      <p-message severity="error" styleClass="form__field">{{ error() }}</p-message>
+    }
+
+    <label class="form__field">
+      <span class="label">Username</span>
+      <input
+        pInputText
+        name="username"
+        autocomplete="username"
+        autocapitalize="none"
+        [ngModel]="username()"
+        (ngModelChange)="username.set($event)"
+      />
+      <span class="form__hint">
+        This is the name on your posts. Letters, numbers, dots, dashes and underscores.
+      </span>
+    </label>
+
+    <label class="form__field">
+      <span class="label">First name</span>
+      <input
+        pInputText
+        name="firstName"
+        autocomplete="given-name"
+        [ngModel]="firstName()"
+        (ngModelChange)="firstName.set($event)"
+      />
+    </label>
+
+    <label class="form__field">
+      <span class="label">Last name</span>
+      <input
+        pInputText
+        name="lastName"
+        autocomplete="family-name"
+        [ngModel]="lastName()"
+        (ngModelChange)="lastName.set($event)"
+      />
+    </label>
+
+    <label class="form__field">
+      <span class="label">Email</span>
+      <input
+        pInputText
+        type="email"
+        name="email"
+        autocomplete="email"
+        [ngModel]="email()"
+        (ngModelChange)="email.set($event)"
+      />
+    </label>
+
+    <!-- The three parts of the academic address. Labelled with the same words
+         the library uses so the connection is obvious. -->
+    <label class="form__field">
+      <span class="label">Department</span>
+      <p-select
+        name="department"
+        [options]="departments()"
+        optionLabel="name"
+        optionValue="id"
+        [loading]="catalogLoading()"
+        placeholder="Choose your department"
+        [ngModel]="departmentId()"
+        (ngModelChange)="departmentId.set($event)"
+      />
+    </label>
+
+    <label class="form__field">
+      <span class="label">Year</span>
+      <p-select
+        name="year"
+        [options]="years()"
+        optionLabel="name"
+        optionValue="id"
+        [loading]="catalogLoading()"
+        placeholder="Choose your year"
+        [ngModel]="yearId()"
+        (ngModelChange)="yearId.set($event)"
+      />
+    </label>
+
+    <label class="form__field">
+      <span class="label">Semester</span>
+      <p-select
+        name="semester"
+        [options]="semesters()"
+        optionLabel="name"
+        optionValue="id"
+        [loading]="catalogLoading()"
+        placeholder="Choose your semester"
+        [ngModel]="semesterId()"
+        (ngModelChange)="semesterId.set($event)"
+      />
+    </label>
+
+    <div class="form__field form__check">
+      <p-checkbox
+        inputId="terms"
+        [binary]="true"
+        [ngModel]="acceptedTerms()"
+        (ngModelChange)="acceptedTerms.set($event)"
+      />
+      <label for="terms">
+        I accept the <a routerLink="/terms">privacy and terms</a>, including that accounts are a
+        preview and are stored in this browser only.
+      </label>
+    </div>
+
+    <div class="form__actions">
+      <button pButton severity="contrast" type="submit">Create account</button>
+      <a class="alt" routerLink="/login">I already have an account</a>
+    </div>
+
+    <p class="form__hint">
+      New accounts can comment straight away. Writing posts is granted by a moderator.
+    </p>
+  </form>
+</section>

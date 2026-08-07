@@ -1,0 +1,105 @@
+<section class="head-band">
+  <div class="wrap">
+    <span class="label head-band__eyebrow">Student blog</span>
+    <h1 class="head-band__title">{{ editing() ? 'Edit post' : 'Write a post' }}</h1>
+    @if (!editing()) {
+      <p class="head-band__standfirst">
+        Best used for what a file cannot hold: a mistake in a set of notes, a pattern across old
+        papers, a warning about a submission.
+      </p>
+    }
+  </div>
+</section>
+
+<section class="wrap">
+  @if (blocked(); as reason) {
+    <div class="state">
+      <h2>{{ reason }}</h2>
+      <p>If you think this is wrong, ask a moderator.</p>
+      <p class="state__action">
+        <a pButton severity="contrast" routerLink="/blog">Back to the blog</a>
+      </p>
+    </div>
+  } @else {
+    <form class="form" (submit)="submit($event)">
+      @if (error()) {
+        <p-message severity="error" styleClass="form__field">{{ error() }}</p-message>
+      }
+
+      <!-- Each field shows the shape it wants in its own placeholder and keeps
+           the rule to one line underneath. The example used to live in the hint,
+           where it made a two-sentence paragraph out of a one-line field. -->
+      <label class="form__field">
+        <span class="label">Title</span>
+        <input
+          pInputText
+          name="title"
+          placeholder="Unit 3 notes have the wrong SDT example on page 11"
+          [ngModel]="title()"
+          (ngModelChange)="title.set($event)"
+        />
+        <span class="form__hint">
+          The finding, not the topic. "About Unit 3" tells nobody whether to open it.
+        </span>
+      </label>
+
+      <label class="form__field">
+        <span class="label">Summary</span>
+        <textarea
+          pTextarea
+          name="description"
+          rows="2"
+          placeholder="The example uses a Mealy machine where the syllabus asks for Moore."
+          [ngModel]="description()"
+          (ngModelChange)="description.set($event)"
+        ></textarea>
+        <span class="form__hint">
+          One line, and the only line most people read — it stands in for the post in the feed.
+        </span>
+      </label>
+
+      <label class="form__field">
+        <span class="label">Post</span>
+        <textarea
+          pTextarea
+          name="content"
+          rows="14"
+          placeholder="Where it is, what is wrong with it, and what to do instead."
+          [ngModel]="content()"
+          (ngModelChange)="content.set($event)"
+        ></textarea>
+        <span class="form__hint">
+          Line breaks are kept; nothing else is, so write it plain. Anyone reading this is holding
+          the file open — tell them where to look.
+        </span>
+      </label>
+
+      <!-- An admin can raise a post onto the Announcements page. Offered here
+           rather than as a second form, because a notice is a post that happens
+           to be official — it still takes votes and comments like any other. -->
+      @if (mayAnnounce()) {
+        <div class="form__field form__check">
+          <p-checkbox
+            inputId="announcement"
+            [binary]="true"
+            [ngModel]="announcement()"
+            (ngModelChange)="announcement.set($event)"
+            name="announcement"
+          />
+          <label for="announcement">
+            Post this as an announcement — listed on
+            <a routerLink="/announcements">Announcements</a> as well as the blog. For notices about
+            the library itself, not course material.
+          </label>
+        </div>
+      }
+
+      <div class="form__actions">
+        <button pButton severity="contrast" type="submit">
+          {{ editing() ? 'Save changes' : 'Publish post' }}
+        </button>
+        <a class="alt" [routerLink]="cancelLink()">Cancel</a>
+      </div>
+    </form>
+  }
+</section>

@@ -1,0 +1,51 @@
+/* The preview accounts.
+ *
+ * Set apart from the form by a rule rather than a box: they are scaffolding
+ * that leaves with the stand-in, and a panel would make them look permanent.
+ */
+
+.examples {
+  max-width: 34rem;
+  padding-block: var(--s5) var(--s7);
+  border-top: 1px solid var(--wash);
+}
+
+.examples__list {
+  list-style: none;
+  margin: var(--s3) 0 var(--s4);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+/* An unstyled button carrying two lines of text. Drawn as an outline so it
+ * reads as a choice rather than as the page's action. */
+.examples__pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s2) var(--s3);
+  background: transparent;
+  border: 1px solid var(--wash);
+  border-radius: 2px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.examples__pick:hover {
+  border-color: var(--slate);
+}
+
+.examples__name {
+  font-family: var(--font-data);
+  font-size: var(--t-small);
+}
+
+.examples__role {
+  font-size: var(--t-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}

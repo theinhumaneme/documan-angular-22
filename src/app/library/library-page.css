@@ -1,0 +1,669 @@
+/* Library management.
+ *
+ * Two columns: folders on the left, their contents on the right. Not a tree —
+ * folders do not nest, so there is nothing to expand, and a list beside a list
+ * says that more honestly than an outline with only one level would.
+ *
+ * Same ink band and hairline ledger as the consoles. A file manager is the
+ * densest screen in the app, which is a reason for less decoration rather than
+ * more: the rows carry the information, so nothing else should compete.
+ */
+
+.manage {
+  padding-bottom: var(--s7);
+}
+
+/* --- Address ---------------------------------------------------------- */
+
+.manage__address {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  padding-block: var(--s5);
+  border-bottom: 1px solid var(--rule);
+}
+
+.manage__pick {
+  display: block;
+  min-width: 10rem;
+}
+
+.manage__pick--wide {
+  min-width: 18rem;
+  flex: 1;
+}
+
+.manage__pick > .label {
+  display: block;
+  margin-bottom: var(--s2);
+}
+
+.manage__empty {
+  color: var(--slate);
+  padding-block: var(--s6);
+}
+
+/* --- Managing the subject --------------------------------------------- */
+
+/* Sits on the picker's baseline, not its box: the pickers carry a label above
+   them, so aligning to the bottom edge is what lines these up with the control
+   rather than with the label. */
+.subject-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  align-self: flex-end;
+  padding-bottom: 1px;
+}
+
+/* The one thing being done, marked as such.
+ *
+ * An amber rule down the edge rather than a box or an overlay: amber already
+ * means "this is where you are" everywhere else in the app — it marks the open
+ * folder and the chosen address — so reusing it here says the same thing
+ * without introducing a second vocabulary for focus. A modal would be the
+ * conventional answer and the wrong one: the address pickers above stay live,
+ * because changing them is how an edit moves a subject. */
+.subject-form {
+  padding: var(--s5) var(--s5) var(--s5) var(--s4);
+  margin-block: var(--s4);
+  border-left: 3px solid var(--accent);
+  background: var(--sheet, #f7f9fb);
+}
+
+.subject-form__title {
+  display: block;
+  margin-bottom: var(--s4);
+}
+
+.subject-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s4);
+}
+
+.subject-form__field {
+  display: block;
+  flex: 1;
+  min-width: 14rem;
+}
+
+.subject-form__field--narrow {
+  flex: 0 0 8rem;
+  min-width: 8rem;
+}
+
+.subject-form__field > .label {
+  display: block;
+  margin-bottom: var(--s2);
+}
+
+.subject-form__flags {
+  display: flex;
+  gap: var(--s4);
+  padding-bottom: var(--s2);
+}
+
+/* A plain group, no box. The legend is a label like every other one on the
+   page, and a bordered fieldset would be the only framed thing on the screen. */
+.subject-form__folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  align-items: center;
+  margin: var(--s4) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.subject-form__folders legend {
+  padding: 0;
+  margin-right: var(--s2);
+}
+
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--t-small);
+}
+
+.flag input {
+  accent-color: var(--ink);
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+}
+
+.subject-form__go {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s5);
+}
+
+/* --- Layout ----------------------------------------------------------- */
+
+.manage__body {
+  display: grid;
+  grid-template-columns: minmax(12rem, 16rem) 1fr;
+  gap: var(--s6);
+  padding-top: var(--s5);
+  align-items: start;
+}
+
+/* One column on a narrow screen: the folder list becomes a header above its
+   contents, which is the same reading order, just stacked. */
+@media (max-width: 48rem) {
+  .manage__body {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- Phones ------------------------------------------------------------
+ *
+ * Three things break at this width, all of them the same mistake in different
+ * places: a fixed or unshrinkable width inside a flex row that has less room
+ * than it assumes.
+ */
+@media (max-width: 40rem) {
+  /* 1. The address controls. `min-width: 18rem` is wider than the viewport once
+     the page padding is taken off, and the select sizes itself to its longest
+     option — "Electronics and Communication Engineering" — so the row pushed
+     past the right edge and the whole document scrolled sideways. Full width
+     with no floor, and the label truncates instead of setting the width. */
+  .manage__pick,
+  .manage__pick--wide {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  :host ::ng-deep .manage__pick .p-select-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 2. The file row. View, Download, Rename and Delete are wider than a phone
+     and do not shrink, so the name was squeezed to about one character — and
+     because it wraps anywhere, it then broke after every letter and rendered
+     vertically. Giving the actions their own line hands the width back. */
+  .file-row__name {
+    /* Below the floor above there is simply no more room to give. */
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .file-row__tools {
+    /* Its own line, indented under the name rather than under the checkbox, so
+       the actions read as belonging to the row above them. */
+    flex: 1 0 100%;
+    padding-left: calc(1rem + var(--s3));
+  }
+
+  /* 3. The details pane. A 9rem label column leaves too little for the value,
+     and an object key has nowhere to break. */
+  .detail__list {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .detail__list dt {
+    margin-top: var(--s3);
+  }
+
+  .subject-tools {
+    align-self: flex-start;
+  }
+
+  .subject-form__field,
+  .subject-form__field--narrow {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
+
+/* --- Folders ---------------------------------------------------------- */
+
+.folders__title {
+  display: block;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--rule);
+}
+
+:host ::ng-deep .folders__skeleton {
+  margin-top: var(--s3);
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.folder {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Inside a row the divider belongs to the row, not the button. */
+.folder-row .folder {
+  border-bottom: 0;
+}
+
+.folder:hover .folder__name {
+  text-decoration: underline;
+}
+
+/* Amber marks the address, here as everywhere else in the app. */
+.folder--open .folder__name {
+  font-weight: 600;
+  box-shadow: inset 0 -0.35em 0 var(--accent);
+}
+
+.folder__name {
+  overflow-wrap: anywhere;
+}
+
+.folder__count,
+.folder__hint {
+  font-family: var(--font-data);
+  font-size: var(--t-small);
+  color: var(--slate);
+  flex-shrink: 0;
+}
+
+.folder-row__tools {
+  display: flex;
+  gap: var(--s2);
+  flex-shrink: 0;
+}
+
+.new-folder {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  padding-top: var(--s4);
+}
+
+.rename {
+  font: inherit;
+  font-size: var(--t-small);
+  padding: var(--s2);
+  min-width: 0;
+  width: 100%;
+  background: #ffffff;
+  color: var(--ink);
+  border: 1px solid var(--wash);
+  border-radius: 2px;
+}
+
+.rename--grow {
+  flex: 1;
+}
+
+.rename:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* --- Files ------------------------------------------------------------ */
+
+.files__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--rule);
+}
+
+.files__where {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.files__meta {
+  margin-left: var(--s3);
+  font-family: var(--font-data);
+  font-size: var(--t-small);
+  font-weight: 400;
+  color: var(--slate);
+}
+
+/* Centred, not bottom-aligned. The bar holds a heading and a button of unequal
+   height, and aligning their boxes to a shared edge left the button sitting low
+   against the heading's baseline. */
+.files__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4);
+  flex-shrink: 0;
+}
+
+/* --- Uploading -------------------------------------------------------- */
+
+/* One large target at the foot of the list. The browser's own "Choose Files"
+   control cannot be styled and renders at whatever size the platform decides —
+   usually small, and never matching the buttons beside it — so the input is
+   hidden and this label is what gets drawn. */
+.uploader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s5);
+  padding: var(--s5) var(--s4);
+  border: 1px dashed var(--slate);
+  border-radius: 2px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.uploader:hover {
+  border-color: var(--ink);
+  background: var(--sheet, #f7f9fb);
+}
+
+/* Visually hidden rather than display:none, so the control keeps its place in
+   the tab order and the ring below can show where the focus is. */
+.uploader__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.uploader:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.uploader__face {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.uploader__hint {
+  font-size: var(--t-small);
+  color: var(--slate);
+}
+
+.uploader--busy {
+  cursor: progress;
+  border-style: solid;
+  border-color: var(--wash);
+}
+
+:host ::ng-deep .files__skeleton {
+  margin-top: var(--s3);
+}
+
+/* --- A file row ------------------------------------------------------- */
+
+/* Wraps by rule, not at a chosen width.
+ *
+ * The name is elastic and the four actions are not, so without a floor the name
+ * absorbs every shortfall — and because it wraps anywhere, a long filename
+ * squeezed far enough breaks after each letter and renders as a vertical
+ * column of characters. Giving it a minimum and letting the row wrap moves the
+ * actions to their own line exactly when they stop fitting, at whatever width
+ * that happens to be: no breakpoint to pick, and none to get wrong when the
+ * actions change. */
+.file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  row-gap: var(--s2);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.file-row--head {
+  color: var(--slate);
+}
+
+.file-row--picked {
+  background: var(--sheet, #f7f9fb);
+}
+
+.file-row input[type='checkbox'] {
+  accent-color: var(--ink);
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+/* The extension, as a fixed-width chip so the names below it line up. */
+.file-row__kind {
+  font-family: var(--font-data);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--slate);
+  width: 3.25rem;
+  flex-shrink: 0;
+}
+
+.file-row__name {
+  /* The floor is what makes the row wrap instead of the word breaking. Twelve
+     rems is roughly where a filename stops being readable in fragments. */
+  flex: 1 1 14rem;
+  min-width: 12rem;
+  overflow-wrap: anywhere;
+}
+
+.file-row__size {
+  font-family: var(--font-data);
+  font-size: var(--t-small);
+  color: var(--slate);
+  flex-shrink: 0;
+}
+
+.file-row__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  flex-shrink: 0;
+}
+
+/* --- Row actions ------------------------------------------------------
+ *
+ * Buttons rather than underlined text, and coloured by what the action costs
+ * you rather than by which action it is: looking and saving are free, renaming
+ * changes something you can change back, deleting cannot be undone. Four
+ * arbitrary colours would be decoration; these encode the one thing worth
+ * knowing before you click.
+ *
+ * Outlined, not filled. Four filled chips per row, over forty rows, would make
+ * the file list the loudest thing in the app — and this is the screen that
+ * should be the quietest, because the filenames are what you are reading. The
+ * fill arrives on hover, when the row is the one you mean.
+ *
+ * Download is ochre rather than the app's amber. Amber marks the address and
+ * the open folder everywhere else, and a yellow button in every row would
+ * compete with the one thing that colour is reserved to say.
+ */
+/* Filled, in the shape the primary button already uses: 2px corners, 500
+   weight, sentence case. Scaled down, because forty rows of four buttons at
+   full size would be the loudest thing on the page. The colour rides on a
+   custom property so each variant declares one value and nothing else. */
+.act {
+  --act: var(--slate);
+  display: inline-flex;
+  align-items: center;
+  padding: 3px var(--s3);
+  font: inherit;
+  font-size: var(--t-small);
+  font-weight: 500;
+  line-height: 1.5;
+  color: #ffffff;
+  background: var(--act);
+  border: 1px solid var(--act);
+  border-radius: 2px;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Darkened rather than tinted, so a filled button still visibly reacts. */
+.act:hover {
+  background: color-mix(in srgb, var(--act) 82%, #000000);
+  border-color: color-mix(in srgb, var(--act) 82%, #000000);
+}
+
+.act:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Free: opens the file, changes nothing. */
+.act--view {
+  --act: #1a6b50;
+}
+
+/* Free, but leaves with a copy. */
+.act--get {
+  --act: #8a5a00;
+}
+
+/* Changes something, reversibly. Ink, because it is the ordinary case. */
+.act--edit {
+  --act: #1f3b5e;
+}
+
+/* Cannot be undone — the object leaves the bucket too. Same red as the blog. */
+.act--del {
+  --act: #a4262c;
+}
+
+/* Every row action reads the same whether it is a link or a button, because
+   the difference — navigation versus a command — is not the reader's problem. */
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-small);
+  color: var(--slate);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--ink);
+}
+
+/* The confirming choice: red, because it deletes.
+ *
+ * Colour rather than a filled button. A full-size button in a row made that row
+ * taller than its neighbours; the weight and the red carry the warning without
+ * changing the row's height. The tone is the one the blog already uses for a
+ * destructive action, so "this removes something" looks the same everywhere
+ * rather than each screen inventing its own red.
+ *
+ * Never the only signal — the word is "Yes" under a "Delete?" question, so the
+ * meaning survives for a reader who cannot distinguish the colour. */
+.link-button--danger {
+  color: #a4262c;
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+.link-button--danger:hover {
+  color: #7d1d21;
+}
+
+/* Sits on the same line and the same baseline as the actions it replaces, so
+   asking the question does not reflow the row. */
+.row-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.row-confirm__text {
+  font-size: var(--t-small);
+  color: var(--ink);
+}
+
+.link-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* --- Move ------------------------------------------------------------- */
+
+.move {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  align-items: flex-end;
+  padding: var(--s4) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.move__go {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+/* --- Details ---------------------------------------------------------- */
+
+.detail {
+  margin-top: var(--s6);
+  padding-top: var(--s4);
+  border-top: 2px solid var(--ink);
+}
+
+.detail__list {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: var(--s2) var(--s4);
+  margin-top: var(--s3);
+  font-size: var(--t-small);
+}
+
+.detail__list dt {
+  color: var(--slate);
+}
+
+.detail__list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail__key {
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+  color: var(--slate);
+}

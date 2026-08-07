@@ -1,0 +1,465 @@
+<section class="head-band">
+  <div class="wrap">
+    <span class="label head-band__eyebrow">Library</span>
+    <h1 class="head-band__title">Library management</h1>
+    <p class="head-band__standfirst">
+      Everything filed under one subject, folder by folder. Upload, rename, move and remove.
+    </p>
+    <p class="console__nav">
+      <a routerLink="/">Library</a>
+      @if (isModerator()) {
+        <a routerLink="/moderation">Moderation</a>
+      }
+    </p>
+  </div>
+</section>
+
+<section class="wrap manage">
+  @if (problem()) {
+    <p-message severity="error" styleClass="console__error">{{ problem() }}</p-message>
+  } @else if (notice()) {
+    <p-message severity="success" styleClass="console__error">{{ notice() }}</p-message>
+  }
+
+  <!-- A maintainer with no grant has nothing to manage, and an empty department
+       picker would read as the catalogue being broken rather than as access not
+       having been given yet. -->
+  @if (nothingGranted()) {
+    <p-message severity="info" styleClass="console__error">
+      You have not been given any part of the library to manage yet. An administrator grants access
+      by department, by year, or by a single semester.
+    </p-message>
+  }
+
+  <!-- The address, then the subject. Same order the library is read in. -->
+  <div class="manage__address">
+    <label class="manage__pick">
+      <span class="label">Department</span>
+      <p-select
+        name="department"
+        [options]="departments()"
+        optionLabel="name"
+        optionValue="id"
+        [loading]="catalogLoading()"
+        placeholder="Department"
+        [ngModel]="departmentId()"
+        (ngModelChange)="setDepartment($event)"
+      />
+    </label>
+    <label class="manage__pick">
+      <span class="label">Year</span>
+      <p-select
+        name="year"
+        [options]="years()"
+        optionLabel="name"
+        optionValue="id"
+        [loading]="catalogLoading()"
+        placeholder="Year"
+        [ngModel]="yearId()"
+        (ngModelChange)="setYear($event)"
+      />
+    </label>
+    <label class="manage__pick">
+      <span class="label">Semester</span>
+      <p-select
+        name="semester"
+        [options]="semesters()"
+        optionLabel="name"
+        optionValue="id"
+        [loading]="catalogLoading()"
+        placeholder="Semester"
+        [ngModel]="semesterId()"
+        (ngModelChange)="setSemester($event)"
+      />
+    </label>
+    <label class="manage__pick manage__pick--wide">
+      <span class="label">Subject</span>
+      <p-select
+        name="subject"
+        [options]="subjectOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [loading]="subjects.isLoading()"
+        [disabled]="!addressComplete()"
+        placeholder="Choose a subject"
+        [ngModel]="subjectId()"
+        (ngModelChange)="setSubject($event)"
+      />
+    </label>
+
+    <!-- Managing the subject itself, next to the picker that selects it.
+         A question withdraws the other choices instead of sitting beside them:
+         while "Delete EMTL?" is on screen, the only useful answers are yes and
+         no, and leaving "New subject" alongside invites a click that silently
+         abandons the question. -->
+    <div class="subject-tools">
+      <button
+        pButton
+        type="button"
+        class="p-button-sm"
+        [disabled]="!addressComplete() || busy()"
+        (click)="openCreateSubject()"
+      >
+        New subject
+      </button>
+      @if (subject()) {
+        <button
+          pButton
+          type="button"
+          class="p-button-sm p-button-text"
+          [disabled]="busy()"
+          (click)="openEditSubject()"
+        >
+          Edit
+        </button>
+        <button type="button" class="link-button" (click)="begin({ kind: 'deleteSubject' })">
+          Delete
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Create and edit share this form: the server's update takes the whole
+       record, so an edit is a create that already has an id. The address is not
+       in it — it comes from the pickers above, which is what lets an edit move a
+       subject to another department, year or semester. -->
+  @if (subjectFormMode(); as mode) {
+    <form class="subject-form" (submit)="$event.preventDefault(); commitSubject()">
+      <h2 class="label subject-form__title">
+        {{ mode === 'create' ? 'New subject' : 'Edit subject' }}
+      </h2>
+
+      <div class="subject-form__row">
+        <label class="subject-form__field">
+          <span class="label">Name</span>
+          <input
+            class="rename"
+            [ngModel]="draftSubjectName()"
+            (ngModelChange)="draftSubjectName.set($event)"
+            name="subjectName"
+            placeholder="Operating Systems"
+          />
+        </label>
+        <label class="subject-form__field subject-form__field--narrow">
+          <span class="label">Code</span>
+          <input
+            class="rename"
+            [ngModel]="draftSubjectCode()"
+            (ngModelChange)="draftSubjectCode.set($event)"
+            name="subjectCode"
+            placeholder="OS"
+          />
+        </label>
+        <span class="subject-form__flags">
+          <label class="flag">
+            <input
+              type="checkbox"
+              [checked]="draftTheory()"
+              (change)="draftTheory.set(!draftTheory())"
+            />
+            Theory
+          </label>
+          <label class="flag">
+            <input type="checkbox" [checked]="draftLab()" (change)="draftLab.set(!draftLab())" />
+            Lab
+          </label>
+        </span>
+      </div>
+
+      <!-- Only on create. A folder can be added later, so offering the list on
+           an edit would suggest unchecking one removes it — and folders hold
+           files. -->
+      @if (mode === 'create') {
+        <fieldset class="subject-form__folders">
+          <legend class="label">Start with these folders</legend>
+          @for (choice of defaultFolderChoices; track choice.slug) {
+            @if (choice.slug !== 'lab' || draftLab()) {
+              <label class="flag">
+                <input
+                  type="checkbox"
+                  [checked]="isDraftFolder(choice.slug)"
+                  (change)="toggleDraftFolder(choice.slug)"
+                />
+                {{ choice.label }}
+              </label>
+            }
+          }
+        </fieldset>
+      }
+
+      <div class="subject-form__go">
+        <button pButton type="submit" [disabled]="busy()">
+          {{ mode === 'create' ? 'Create subject' : 'Save changes' }}
+        </button>
+        <button type="button" class="confirm__cancel" (click)="cancel()">Cancel</button>
+      </div>
+    </form>
+  }
+
+  <!-- Creating a subject takes over the screen. The folders and files below
+       belong to whichever subject is currently selected, and showing them under
+       a form for a different, not-yet-existing one reads as though they are its
+       contents. Editing keeps them: there you are changing the thing you are
+       looking at. -->
+  @if (subjectFormMode() === 'create') {
+    <!-- nothing here; the form above is the whole task -->
+  } @else if (subjectId() === null) {
+    <p class="manage__empty">Choose an address and a subject to see what is filed there.</p>
+  } @else {
+    <div class="manage__body">
+      <!-- Folders. Flat, because they do not nest — the address above is the hierarchy. -->
+      <aside class="folders">
+        <h2 class="label folders__title">Folders</h2>
+
+        @if (foldersLoading()) {
+          @for (n of [1, 2, 3, 4]; track n) {
+            <p-skeleton height="1.6rem" styleClass="folders__skeleton" />
+          }
+        } @else {
+          @for (folder of folders(); track folder.id) {
+            <div class="folder-row">
+              @if (isRenamingFolder(folder.id)) {
+                <input
+                  class="rename"
+                  [ngModel]="draftName()"
+                  (ngModelChange)="draftName.set($event)"
+                  (keyup.enter)="commitRenameFolder(folder)"
+                  (keyup.escape)="cancel()"
+                  [attr.aria-label]="'Rename ' + folder.name"
+                  autofocus
+                />
+                <button type="button" class="link-button" (click)="commitRenameFolder(folder)">
+                  Save
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="folder"
+                  [class.folder--open]="folderId() === folder.id"
+                  (click)="openFolder(folder.id)"
+                >
+                  <span class="folder__name">{{ folder.name }}</span>
+                  <span class="folder__count">{{ folder.fileCount }}</span>
+                </button>
+                <!-- Only a custom folder can be changed; the defaults are the
+                     structure the subject was created with. -->
+                @if (!folder.isDefault) {
+                  <span class="folder-row__tools">
+                    <button type="button" class="link-button" (click)="startRenameFolder(folder)">
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      class="link-button"
+                      (click)="begin({ kind: 'deleteFolder', folderId: folder.id })"
+                    >
+                      Delete
+                    </button>
+                  </span>
+                }
+              }
+            </div>
+          }
+
+          <form
+            class="new-folder"
+            (submit)="$event.preventDefault(); newFolder(folderName.value); folderName.value = ''"
+          >
+            <input
+              #folderName
+              class="rename"
+              placeholder="New folder"
+              aria-label="New folder name"
+            />
+            <button pButton type="submit" class="p-button-text p-button-sm" [disabled]="busy()">
+              Add
+            </button>
+          </form>
+        }
+      </aside>
+
+      <!-- Files in whichever folder is open. -->
+      <div class="files">
+        <div class="files__bar">
+          <h2 class="files__where">
+            {{ currentFolder()?.name ?? 'No folder open' }}
+            <span class="files__meta">{{ rowCount() }} files · {{ totalSize() }}</span>
+          </h2>
+
+          <!-- Only the selection action lives up here. Uploading sits at the foot
+               of the list, where it reads as "add to the end of this" rather than
+               competing with the heading for the first thing you see. -->
+          @if (selectedCount() > 0) {
+            <div class="files__actions">
+              <button pButton type="button" class="p-button-sm" (click)="openMove()">
+                Move {{ selectedCount() }}
+              </button>
+            </div>
+          }
+        </div>
+
+        <!-- Move panel. Its own subject picker, because moving between subjects
+             is the same operation as filing within one. -->
+        @if (isMoving()) {
+          <div class="move">
+            <label class="manage__pick manage__pick--wide">
+              <span class="label">Move to subject</span>
+              <p-select
+                name="moveSubject"
+                [options]="subjectOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="moveSubjectId()"
+                (ngModelChange)="moveSubjectId.set($event); moveFolderId.set(null)"
+              />
+            </label>
+            <label class="manage__pick manage__pick--wide">
+              <span class="label">Folder</span>
+              <p-select
+                name="moveFolder"
+                [options]="moveFolderOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="moveFolderId()"
+                (ngModelChange)="moveFolderId.set($event)"
+              />
+            </label>
+            <div class="move__go">
+              <button pButton type="button" (click)="commitMove()" [disabled]="busy()">
+                Move {{ selectedCount() }} here
+              </button>
+              <button type="button" class="confirm__cancel" (click)="cancel()">Cancel</button>
+            </div>
+          </div>
+        }
+
+        @if (files.isLoading()) {
+          @for (n of [1, 2, 3, 4, 5]; track n) {
+            <p-skeleton height="2rem" styleClass="files__skeleton" />
+          }
+        } @else if (rowCount() === 0) {
+          <p class="manage__empty">Nothing filed here yet.</p>
+        } @else {
+          <label class="file-row file-row--head">
+            <input type="checkbox" [checked]="allSelected()" (change)="toggleAll()" />
+            <span class="label">Select all</span>
+          </label>
+
+          @for (file of rows(); track file.id) {
+            <div class="file-row" [class.file-row--picked]="isSelected(file.id)">
+              <input
+                type="checkbox"
+                [checked]="isSelected(file.id)"
+                (change)="toggle(file.id)"
+                [attr.aria-label]="'Select ' + file.name"
+              />
+
+              <span class="file-row__kind">{{ extensionOf(file.name) }}</span>
+
+              @if (isRenamingFile(file.id)) {
+                <input
+                  class="rename rename--grow"
+                  [ngModel]="draftName()"
+                  (ngModelChange)="draftName.set($event)"
+                  (keyup.enter)="commitRenameFile(file)"
+                  (keyup.escape)="cancel()"
+                  [attr.aria-label]="'Rename ' + file.name"
+                  autofocus
+                />
+                <button type="button" class="link-button" (click)="commitRenameFile(file)">
+                  Save
+                </button>
+              } @else {
+                <span class="file-row__name">{{ file.name }}</span>
+                <span class="file-row__size">{{ formatSize(file.size) }}</span>
+
+                <span class="file-row__tools">
+                  <!-- View opens the object itself, which the browser renders
+                       inline. Download goes through the API, which redirects to
+                       a signed URL that saves it under its real name. -->
+                  <a
+                    class="act act--view"
+                    [href]="viewUrl(file)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >View</a
+                  >
+                  <a class="act act--get" [href]="downloadUrl(file)">Download</a>
+                  <button type="button" class="act act--edit" (click)="startRenameFile(file)">
+                    Rename
+                  </button>
+                  <!-- Confirming in place, and at the same weight as everything
+                       else in the row. A full-size button here made the row it
+                       belonged to taller than its neighbours and pulled the eye
+                       to the destructive choice. -->
+                  <button
+                    type="button"
+                    class="act act--del"
+                    (click)="begin({ kind: 'deleteFile', fileId: file.id })"
+                  >
+                    Delete
+                  </button>
+                </span>
+              }
+            </div>
+          }
+        }
+
+        <!-- Uploading, at the foot of what is already here.
+             The native input is only visually hidden, never display:none, so it
+             keeps its place in the tab order and the label styled around it is
+             what a reader actually sees and clicks. -->
+        <label class="uploader" [class.uploader--busy]="busy()">
+          <input
+            class="uploader__input"
+            type="file"
+            multiple
+            (change)="pickUpload($event)"
+            [disabled]="busy()"
+          />
+          <span class="uploader__face">
+            {{ busy() ? 'Uploading…' : 'Choose files to upload' }}
+          </span>
+          <span class="uploader__hint"> Added to {{ currentFolder()?.name }} </span>
+        </label>
+
+        <!-- Details, only when exactly one file is picked. Two selections have
+             nothing in common worth showing. -->
+        @if (detail(); as file) {
+          <div class="detail">
+            <h3 class="label">Details</h3>
+            <dl class="detail__list">
+              <dt>Name</dt>
+              <dd>{{ file.name }}</dd>
+              <dt>Size</dt>
+              <dd>{{ formatSize(file.size) }}</dd>
+              <dt>Type</dt>
+              <dd>{{ extensionOf(file.name) }}</dd>
+              <dt>Added</dt>
+              <dd>{{ formatDate(file.dateCreated) }}</dd>
+              <dt>Changed</dt>
+              <dd>{{ formatDate(file.dateModified) }}</dd>
+              <dt>Filed under</dt>
+              <dd>{{ currentFolder()?.name }}</dd>
+              <dt>Object key</dt>
+              <dd class="detail__key">{{ file.objectName }}</dd>
+            </dl>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</section>
+
+<!-- One dialog for all three deletes: only the words differ, and only one can
+     be pending, because the intent that opens it is a single value. -->
+@if (pendingDelete(); as pending) {
+  <app-confirm-dialog
+    [open]="true"
+    [title]="pending.title"
+    [detail]="pending.detail"
+    [confirmLabel]="pending.label"
+    (confirmed)="confirmDelete()"
+    (dismissed)="cancel()"
+  />
+}

@@ -1,0 +1,99 @@
+/* The one interruption in the app.
+ *
+ * Square corners, hairline rule, ink band — the same vocabulary as every other
+ * surface here, so the dialog reads as part of the page rather than as a
+ * component library dropped on top of it. No shadow: nothing else in this app
+ * casts one, and a dialog does not need depth to be understood as in front when
+ * the backdrop already dims everything behind it.
+ */
+
+.confirm-dialog {
+  padding: 0;
+  border: 0;
+  border-top: 3px solid #a4262c;
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  max-width: min(30rem, calc(100vw - 2rem));
+  /* The dialog element is the backdrop's click target, so it must not carry the
+     panel's padding — a click on padding would read as a click on the panel. */
+}
+
+/* Dim rather than blur: the list behind stays legible, so the file being
+   deleted is still readable while the question is on screen. */
+.confirm-dialog::backdrop {
+  background: color-mix(in srgb, #10243e 55%, transparent);
+}
+
+.confirm-dialog__panel {
+  padding: var(--s5);
+}
+
+.confirm-dialog__title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.confirm-dialog__body {
+  margin-top: var(--s3);
+  overflow-wrap: anywhere;
+}
+
+/* The consequence, not a decoration. Red because the action is, and stated as
+   a fact rather than as a warning about being careful. */
+.confirm-dialog__warning {
+  margin-top: var(--s2);
+  font-size: var(--t-small);
+  font-weight: 600;
+  color: #a4262c;
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s5);
+}
+
+.confirm-dialog__cancel,
+.confirm-dialog__go {
+  font: inherit;
+  font-size: var(--t-small);
+  font-weight: 500;
+  padding: var(--s2) var(--s4);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+/* Cancel is the quiet one and holds the focus, so the emphatic button is not
+   the one a stray Return would press. */
+.confirm-dialog__cancel {
+  background: transparent;
+  border: 1px solid var(--wash);
+  color: var(--ink);
+}
+
+.confirm-dialog__cancel:hover {
+  border-color: var(--ink);
+}
+
+.confirm-dialog__go {
+  background: #a4262c;
+  border: 1px solid #a4262c;
+  color: #ffffff;
+}
+
+.confirm-dialog__go:hover {
+  background: #7d1d21;
+  border-color: #7d1d21;
+}
+
+.confirm-dialog__cancel:focus-visible,
+.confirm-dialog__go:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

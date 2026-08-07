@@ -1,0 +1,36 @@
+/* The grants panel.
+ *
+ * A definition list because that is what it is: four terms and their current
+ * values. Separated from the form by a rule so the boundary between "you set
+ * this" and "someone set this for you" is visible without a sentence saying so.
+ */
+
+.grants {
+  max-width: 34rem;
+  padding-block: var(--s5) var(--s7);
+  border-top: 1px solid var(--wash);
+}
+
+.grants__list {
+  margin: var(--s4) 0 var(--s3);
+}
+
+.grants__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s4);
+  padding-block: var(--s2);
+}
+
+.grants__row + .grants__row {
+  border-top: 1px solid var(--wash);
+}
+
+/* A fixed term column so the values line up into a readable second column. */
+.grants__row dt {
+  flex: 0 0 8rem;
+}
+
+.grants__row dd {
+  margin: 0;
+}
