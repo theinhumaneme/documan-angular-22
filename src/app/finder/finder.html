@@ -1,0 +1,331 @@
+<section class="locator">
+  <div class="wrap">
+    <!-- Unset parts name themselves, so the address reads as a form waiting to
+         be filled rather than as content that failed to load. -->
+    <h1 class="locator__address" aria-live="polite">
+      <span class="seg" [class.seg--set]="department()">{{ department()?.code ?? 'DEPT' }}</span>
+      <span class="dot" aria-hidden="true">·</span>
+      <span class="seg" [class.seg--set]="year()">{{ year()?.code ?? 'YEAR' }}</span>
+      <span class="dot" aria-hidden="true">·</span>
+      <span class="seg" [class.seg--set]="semester()">{{ semester()?.code ?? 'SEM' }}</span>
+    </h1>
+
+    <!-- Orientation only. Once an address is being built it says nothing the
+         locator above has not already said. -->
+    @if (!department() && !searching()) {
+      <p class="locator__lede">Every subject in Documan has an address. Build one, or search.</p>
+    }
+
+    <!-- Said before the pickers, not instead of them: the way out of a dead
+         address is to build a live one, and that control is right below. -->
+    @if (unknownAddress(); as unknown) {
+      <p-message severity="warn" styleClass="locator__down">
+        There is nothing filed under <b>{{ unknown }}</b
+        >. The link may be old, or the code mistyped — pick an address below.
+      </p-message>
+    }
+
+    @if (catalogUnavailable()) {
+      <p-message severity="error" styleClass="locator__down">
+        The catalogue is not responding. Reload the page, or try again in a few minutes.
+      </p-message>
+    } @else {
+      @for (field of fields(); track field.key) {
+        <div class="row">
+          <h2 class="label row__label" [id]="'field-' + field.key">{{ field.label }}</h2>
+          @if (catalogLoading()) {
+            <div class="row__options">
+              <p-skeleton width="4rem" height="2.75rem" />
+              <p-skeleton width="4rem" height="2.75rem" />
+              <p-skeleton width="4rem" height="2.75rem" />
+            </div>
+          } @else {
+            <p-selectbutton
+              [options]="field.choices"
+              [ngModel]="field.value"
+              optionLabel="code"
+              optionValue="code"
+              optionDisabled="disabled"
+              [allowEmpty]="false"
+              [ariaLabelledBy]="'field-' + field.key"
+              (onChange)="pick(field.key, $event)"
+            />
+          }
+        </div>
+      }
+
+      <form class="search" (submit)="runSearch($event, box.value)">
+        <label class="label search__label" for="q">Search files in {{ scopeLabel() }}</label>
+        <div class="search__row">
+          <p-iconfield styleClass="search__field">
+            <p-inputicon styleClass="pi pi-search" />
+            <input
+              #box
+              pInputText
+              id="q"
+              type="search"
+              name="q"
+              autocomplete="off"
+              [value]="query()"
+              placeholder="deadlocks, unit 3, question paper"
+            />
+          </p-iconfield>
+          <button pButton severity="contrast" type="submit">Search</button>
+          <!-- Beside Search, because it asks about the same thing. The count is
+               the filters only: the address is already spelled out above. -->
+          <button
+            pButton
+            severity="secondary"
+            type="button"
+            [attr.aria-expanded]="filtersOpen()"
+            aria-controls="filters"
+            (click)="filtersOpen.set(!filtersOpen())"
+          >
+            Filters
+            @if (filterCount()) {
+              <span class="filters__count">{{ filterCount() }}</span>
+            }
+          </button>
+        </div>
+      </form>
+
+      @if (filtersOpen()) {
+        <div class="filters" id="filters">
+          <label class="filters__pick">
+            <span class="label">Department</span>
+            <p-select
+              [options]="catalogDepartments()"
+              optionLabel="name"
+              optionValue="code"
+              placeholder="Any"
+              [showClear]="false"
+              [ngModel]="department()?.code ?? null"
+              (ngModelChange)="pickInPanel('dept', $event)"
+              name="filterDept"
+            />
+          </label>
+
+          <label class="filters__pick">
+            <span class="label">Year</span>
+            <p-select
+              [options]="catalogYears()"
+              optionLabel="name"
+              optionValue="code"
+              placeholder="Any"
+              [disabled]="!department()"
+              [ngModel]="year()?.code ?? null"
+              (ngModelChange)="pickInPanel('year', $event)"
+              name="filterYear"
+            />
+          </label>
+
+          <label class="filters__pick">
+            <span class="label">Semester</span>
+            <p-select
+              [options]="catalogSemesters()"
+              optionLabel="name"
+              optionValue="code"
+              placeholder="Any"
+              [disabled]="!year()"
+              [ngModel]="semester()?.code ?? null"
+              (ngModelChange)="pickInPanel('sem', $event)"
+              name="filterSem"
+            />
+          </label>
+
+          <label class="filters__pick">
+            <span class="label">File type</span>
+            <p-select
+              [options]="typeOptions"
+              placeholder="Any type"
+              [showClear]="true"
+              [ngModel]="criteria().type"
+              (ngModelChange)="setType($event)"
+              name="filterType"
+            />
+          </label>
+
+          <label class="filters__pick">
+            <span class="label">Subject kind</span>
+            <p-select
+              [options]="kindOptions"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="criteria().kind"
+              (ngModelChange)="setKind($event)"
+              name="filterKind"
+            />
+          </label>
+
+          <label class="filters__pick">
+            <span class="label">Sort</span>
+            <p-select
+              [options]="sortOptions"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="criteria().sort"
+              (ngModelChange)="setSort($event)"
+              name="filterSort"
+            />
+          </label>
+
+          <!-- Only when there is something to clear. A permanently present
+               control that usually does nothing teaches readers to ignore it. -->
+          @if (filterCount()) {
+            <button type="button" class="filters__clear" (click)="clearFilters()">
+              Clear filters
+            </button>
+          }
+        </div>
+      }
+    }
+  </div>
+</section>
+
+<section class="wrap results">
+  @if (searching()) {
+    @if (searchDown()) {
+      <div class="state">
+        <h2>Search is unavailable</h2>
+        <p>
+          The search service is not responding. Browsing by address still works — pick a department,
+          year and semester above.
+        </p>
+      </div>
+    } @else if (hits.isLoading()) {
+      <p class="label">Searching {{ scopeLabel() }}</p>
+      @for (n of [1, 2, 3]; track n) {
+        <p-skeleton height="4rem" styleClass="row-ghost" />
+      }
+    } @else if (hits.value().hits.length === 0) {
+      <!-- A filter-only search has no words to quote back, so the empty state
+           names whichever of the two the reader actually gave. -->
+      <div class="state">
+        @if (query()) {
+          <h2>No files match “{{ query() }}”</h2>
+        } @else {
+          <h2>Nothing filed under those filters</h2>
+        }
+        <p>
+          @if (query()) {
+            Try a subject code such as <b>DBMS</b>, or fewer words.
+          }
+          @if (filterCount()) {
+            Clearing a filter or widening the address searches more of the library.
+          } @else {
+            Widening the address searches more of the library.
+          }
+        </p>
+      </div>
+    } @else {
+      <!-- The count is exact and every match is reachable, so it is stated
+           plainly rather than hedged as "about". -->
+      <h2 class="label results__count">
+        {{ totalHits() }} {{ totalHits() === 1 ? 'file' : 'files' }} in {{ scopeLabel() }}
+      </h2>
+      <ul class="hit-list">
+        @for (hit of hits.value().hits; track hit.id) {
+          <li class="hit">
+            <p-tag
+              severity="contrast"
+              [value]="hit.extension || extensionOf(hit.name)"
+              styleClass="type-tag"
+            />
+            <span class="hit__body">
+              <span class="hit__name">{{ hit.name }}</span>
+              <a class="hit__where data" [routerLink]="hitLink(hit)">
+                {{ hit.departmentName }} · {{ hit.yearValue }} · {{ hit.semesterName }} ·
+                {{ hit.subjectCode }}
+              </a>
+            </span>
+            <span class="data hit__size">{{ formatSize(hit.size) }}</span>
+            <a
+              pButton
+              severity="contrast"
+              [href]="hit.objectUrl"
+              [attr.download]="hit.name"
+              [attr.aria-label]="'Download ' + hit.name"
+              >Download</a
+            >
+          </li>
+        }
+      </ul>
+
+      <!-- Server-side. The page is in the URL, so a link to page three opens
+           page three, and the total is exact rather than estimated. -->
+      @if (totalHits() > pageSize) {
+        <p-paginator
+          [first]="firstRow()"
+          [rows]="pageSize"
+          [totalRecords]="totalHits()"
+          (onPageChange)="goToPage($event.first ?? 0)"
+        />
+      }
+    }
+  } @else if (!complete()) {
+    <div class="state">
+      <h2>{{ department() ? 'Keep going' : 'Start with your department' }}</h2>
+      <p>
+        {{
+          department()
+            ? 'Choose the year and semester above to see the subjects filed there.'
+            : 'Subjects are filed by department, then year, then semester — the same way your timetable is.'
+        }}
+      </p>
+    </div>
+  } @else if (subjects.isLoading()) {
+    <p class="label">Loading subjects</p>
+    <div class="grid">
+      @for (n of placeholders; track n) {
+        <p-skeleton height="8.5rem" />
+      }
+    </div>
+  } @else if (subjects.error()) {
+    <div class="state">
+      <h2>No shelf at this address</h2>
+      <p>
+        Nothing is filed under {{ department()?.code }} · {{ year()?.code }} ·
+        {{ semester()?.code }}. Check the year and semester, or pick another department.
+      </p>
+    </div>
+  } @else if (subjects.value().totalElements === 0) {
+    <div class="state">
+      <h2>This shelf is empty</h2>
+      <p>
+        No subjects have been added to {{ department()?.name }}, year {{ year()?.code }}, semester
+        {{ semester()?.code }} yet.
+      </p>
+    </div>
+  } @else {
+    <p-dataview [value]="subjects.value().content" layout="grid">
+      <ng-template #header>
+        <h2 class="label">
+          {{ subjects.value().totalElements }}
+          {{ subjects.value().totalElements === 1 ? 'subject' : 'subjects' }}
+        </h2>
+      </ng-template>
+      <ng-template #grid let-items>
+        <ul class="grid">
+          @for (subject of items; track subject.id) {
+            <li>
+              <a class="card-link" [routerLink]="subjectLink(subject)">
+                <p-card styleClass="subject-card">
+                  <span class="card__code">{{ subject.code }}</span>
+                  <span class="card__name">{{ subject.name }}</span>
+                  <span class="card__tags">
+                    @if (subject.theory) {
+                      <p-tag value="Theory" severity="secondary" />
+                    }
+                    @if (subject.lab) {
+                      <p-tag value="Lab" severity="secondary" />
+                    }
+                  </span>
+                </p-card>
+              </a>
+            </li>
+          }
+        </ul>
+      </ng-template>
+    </p-dataview>
+  }
+</section>

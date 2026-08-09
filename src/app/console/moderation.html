@@ -1,0 +1,120 @@
+<section class="head-band">
+  <div class="wrap">
+    <span class="label head-band__eyebrow">Moderation</span>
+    <h1 class="head-band__title">Posts and comments</h1>
+    <p class="head-band__standfirst">
+      Worst-scoring first, so anything the readers have voted down comes to the top.
+    </p>
+    <p class="console__nav">
+      <a routerLink="/manage">Library management</a>
+      <a routerLink="/blog">Student blog</a>
+    </p>
+  </div>
+</section>
+
+<section class="wrap">
+  @if (error()) {
+    <p-message severity="error" styleClass="console__error">{{ error() }}</p-message>
+  }
+
+  <h2 class="label section-label">
+    {{ posts().length }} {{ posts().length === 1 ? 'post' : 'posts' }}
+  </h2>
+
+  @if (posts().length === 0) {
+    <p class="queue__empty">Nothing posted yet.</p>
+  } @else {
+    <ul class="ledger">
+      @for (post of posts(); track post.id) {
+        <li class="row">
+          <div class="row__who queue__item">
+            <p class="data queue__score">
+              {{ scoreOf(post) > 0 ? '+' : '' }}{{ scoreOf(post) }} · {{ authorName(post) }} ·
+              {{ formatDate(post.dateCreated) }}
+              @if (post.commentsClosed) {
+                · comments closed
+              }
+            </p>
+            <h3 class="queue__title">
+              <a [routerLink]="['/blog', post.id]">{{ post.title }}</a>
+            </h3>
+            <p class="queue__excerpt">{{ post.description }}</p>
+          </div>
+
+          <div class="row__controls">
+            <div class="row__danger">
+              <button
+                pButton
+                severity="secondary"
+                size="small"
+                type="button"
+                (click)="toggleComments(post)"
+              >
+                {{ post.commentsClosed ? 'Reopen comments' : 'Close comments' }}
+              </button>
+            </div>
+            <div class="row__danger">
+              <button
+                pButton
+                severity="danger"
+                size="small"
+                type="button"
+                (click)="confirming.set('post-' + post.id)"
+              >
+                Delete post
+              </button>
+            </div>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+
+  <h2 class="label section-label">
+    {{ comments().length }} {{ comments().length === 1 ? 'comment' : 'comments' }}
+  </h2>
+
+  @if (comments().length === 0) {
+    <p class="queue__empty">No comments yet.</p>
+  } @else {
+    <ul class="ledger">
+      @for (comment of comments(); track comment.id) {
+        <li class="row">
+          <div class="row__who queue__item">
+            <p class="data queue__score">
+              {{ scoreOf(comment) > 0 ? '+' : '' }}{{ scoreOf(comment) }} ·
+              {{ authorName(comment) }} · {{ formatDate(comment.dateCreated) }}
+            </p>
+            <p class="queue__excerpt queue__excerpt--comment">{{ comment.content }}</p>
+            <p class="data">
+              on <a [routerLink]="['/blog', comment.postId]">{{ titleOf(comment) }}</a>
+            </p>
+          </div>
+
+          <div class="row__controls">
+            <div class="row__danger">
+              <button
+                pButton
+                severity="danger"
+                size="small"
+                type="button"
+                (click)="confirming.set('comment-' + comment.id)"
+              >
+                Delete comment
+              </button>
+            </div>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<app-confirm-dialog
+  [open]="pendingDelete() !== null"
+  [title]="pendingDelete()?.title ?? ''"
+  [detail]="pendingDelete()?.detail ?? ''"
+  [confirmLabel]="pendingDelete()?.label ?? 'Delete'"
+  (confirmed)="confirmDelete()"
+  (dismissed)="confirming.set(null)"
+/>

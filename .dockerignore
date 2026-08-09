@@ -1,0 +1,33 @@
+# What must never reach the build context.
+#
+# `node_modules` is the important line, and not for the 675 MB. The Dockerfile
+# runs `npm ci` and then `COPY . .`, so without this the host's modules are
+# copied *over* the ones just installed — and the host is arm64 while the amd64
+# image is built under emulation. The build would link native binaries for the
+# wrong architecture into an image that then fails somewhere unrelated, long
+# after the cause.
+node_modules
+
+# Build output. `ng build` writes dist/ inside the container; a stale copy from
+# the host would be overwritten anyway, and .angular is a local compiler cache
+# that means nothing to another machine.
+dist
+.angular
+
+# Secrets. There is no .env here today, and this is what keeps it that way.
+.env
+.env.*
+
+# Recursive: the image does not build itself.
+Dockerfile
+.dockerignore
+
+.git
+.gitignore
+.vscode
+.claude
+.idea
+
+coverage
+*.log
+.DS_Store

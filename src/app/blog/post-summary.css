@@ -1,0 +1,87 @@
+/* A feed row: a score column, then the post.
+ *
+ * Laid out as a grid rather than flex so the scores form a real column down the
+ * page — the titles all start at the same x whatever the number's width.
+ */
+
+.summary {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr;
+  gap: var(--s4);
+  align-items: start;
+}
+
+.summary__score {
+  text-align: right;
+  font-family: var(--font-data);
+  /* Aligns the number with the first line of the title rather than the top of
+     its box, which sits slightly high against display type. */
+  padding-top: 0.15rem;
+}
+
+.summary__number {
+  display: block;
+  font-size: var(--t-subhead);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary__unit {
+  font-size: 0.625rem;
+  letter-spacing: 0.1em;
+}
+
+/* An unvoted post states zero quietly rather than looking like a failure. */
+.summary__score--none .summary__number,
+.summary__score--none .summary__unit {
+  color: var(--slate);
+}
+
+.summary__title {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+}
+
+.summary__title a {
+  text-decoration: none;
+}
+
+.summary__title a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+.summary__standfirst {
+  margin-top: var(--s2);
+  max-width: 38rem;
+  color: var(--slate);
+}
+
+.summary__byline {
+  margin-top: var(--s3);
+}
+
+@media (max-width: 30rem) {
+  /* On a phone the score column costs more width than it earns, so it moves
+     above the title and reads inline. */
+  .summary {
+    grid-template-columns: 1fr;
+    gap: var(--s2);
+  }
+
+  .summary__score {
+    text-align: left;
+    display: flex;
+    align-items: baseline;
+    gap: var(--s1);
+    padding-top: 0;
+  }
+
+  .summary__number {
+    display: inline;
+    font-size: var(--t-small);
+  }
+}

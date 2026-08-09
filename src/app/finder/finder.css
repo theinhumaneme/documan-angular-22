@@ -1,0 +1,381 @@
+/* --- The locator ----------------------------------------------------
+ *
+ * The signature of the whole product: the address assembles itself as you
+ * choose. Drawn on ink with a faint drafting grid, so it reads as a technical
+ * plate rather than a marketing hero.
+ *
+ * The controls are PrimeNG SelectButtons. Because they sit on ink rather than
+ * paper, their design tokens are re-pointed for this panel only — the whole
+ * override is the token block below, not a reimplementation of the component.
+ */
+
+.locator {
+  background: var(--ink);
+  background-image:
+    repeating-linear-gradient(to right, rgb(255 255 255 / 5%) 0 1px, transparent 1px 2.5rem),
+    repeating-linear-gradient(to bottom, rgb(255 255 255 / 5%) 0 1px, transparent 1px 2.5rem);
+  color: var(--paper);
+  padding-block: var(--s6) var(--s7);
+
+  --p-focus-ring-color: var(--signal);
+  --p-togglebutton-background: transparent;
+  --p-togglebutton-hover-background: var(--ink-lift);
+  --p-togglebutton-border-color: var(--ink-rule);
+  --p-togglebutton-color: var(--paper);
+  --p-togglebutton-hover-color: var(--paper);
+  --p-togglebutton-padding: 0.5rem 0.75rem;
+  --p-togglebutton-content-checked-background: var(--signal);
+  --p-togglebutton-checked-color: var(--ink);
+  --p-togglebutton-checked-background: var(--signal);
+  --p-togglebutton-content-checked-shadow: none;
+  --p-togglebutton-disabled-background: transparent;
+  --p-togglebutton-disabled-color: var(--ink-quiet);
+  --p-selectbutton-border-color: transparent;
+  --p-inputtext-background: var(--ink-lift);
+  --p-inputtext-border-color: var(--ink-rule);
+  --p-inputtext-color: var(--paper);
+  --p-inputtext-placeholder-color: var(--ink-quiet);
+  --p-inputtext-hover-border-color: var(--paper);
+  --p-iconfield-icon-color: var(--ink-quiet);
+
+  /* A `contrast` action is an ink fill with a paper label. This panel's ground
+     is already ink, so on it the pair inverts rather than disappearing. */
+  --p-button-contrast-background: var(--paper);
+  --p-button-contrast-border-color: var(--paper);
+  --p-button-contrast-color: var(--ink);
+  --p-button-contrast-hover-background: var(--card);
+  --p-button-contrast-hover-border-color: var(--card);
+  --p-button-contrast-hover-color: var(--ink);
+  --p-button-contrast-active-background: var(--wash);
+  --p-button-contrast-active-border-color: var(--wash);
+  --p-button-contrast-active-color: var(--ink);
+}
+
+.locator__address {
+  font-size: var(--t-locator);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+  margin-bottom: var(--s5);
+}
+
+/* An unset part is the field's own name, held back but still readable. */
+.seg {
+  color: var(--ink-quiet);
+  transition: color 160ms ease;
+}
+
+/* A chosen part snaps up into place. This is the app's only animation. */
+.seg--set {
+  color: var(--paper);
+  animation: snap 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes snap {
+  from {
+    transform: translateY(0.12em);
+    opacity: 0;
+  }
+}
+
+.dot {
+  color: var(--ink-quiet);
+}
+
+.locator__lede {
+  max-width: 34rem;
+  color: var(--wash);
+  margin-block: 0 var(--s5);
+}
+
+:host ::ng-deep .locator__down {
+  max-width: 34rem;
+  margin-bottom: var(--s5);
+}
+
+/* --- The three rows of choices --------------------------------------- */
+
+.row + .row {
+  margin-top: var(--s5);
+}
+
+.row__label {
+  color: var(--wash);
+  margin-bottom: var(--s2);
+}
+
+.row__options {
+  display: flex;
+  gap: var(--s2);
+}
+
+/* Choices wrap on a phone rather than scrolling out of reach. */
+:host ::ng-deep .row .p-selectbutton {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+:host ::ng-deep .row .p-togglebutton {
+  min-width: 3.5rem;
+  min-height: 2.75rem;
+  border-radius: var(--radius);
+  /* PrimeNG draws a SelectButton as one joined segmented control, so it drops
+     the left border on every button after the first to avoid doubling it on
+     the seam. These are separated by a gap instead, so each is its own box and
+     needs all four sides. */
+  border-left-width: 1px;
+  font-family: var(--font-display);
+  font-size: var(--t-subhead);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+/* An unreachable choice is drawn as a dashed outline: real, but not yet. */
+:host ::ng-deep .row .p-togglebutton:disabled {
+  border-style: dashed;
+  opacity: 1;
+}
+
+/* --- Search ----------------------------------------------------------- */
+
+.search {
+  margin-top: var(--s6);
+  /* Wider than the 34rem it was: the row now carries a Filters button as well
+     as Search, and at the old measure the three controls crushed together. */
+  max-width: 42rem;
+}
+
+.search__label {
+  display: block;
+  color: var(--wash);
+  margin-bottom: var(--s2);
+}
+
+.search__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+/* --- Filters ----------------------------------------------------------
+ *
+ * Drawn on the ink band, so the panel is a lift off it rather than a card on
+ * paper: a white sheet here would read as a different page pasted over the
+ * locator. */
+
+/* The count rides inside the button rather than beside it, so "Filters · 2" is
+   one object a reader can click, not a label with a badge floating next to it. */
+.filters__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  margin-left: var(--s2);
+  padding: 0 var(--s1);
+  font-family: var(--font-data);
+  font-size: var(--t-label);
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  padding: var(--s4);
+  max-width: 42rem;
+  background: var(--ink-lift);
+  border: 1px solid var(--ink-rule);
+  border-radius: var(--radius);
+}
+
+.filters__pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  /* Each control takes a share of the row and wraps rather than shrinking to
+     the width of its own placeholder. */
+  flex: 1 1 9rem;
+}
+
+.filters__pick .label {
+  color: var(--ink-quiet);
+}
+
+.filters__clear {
+  background: none;
+  border: 0;
+  padding: 0 0 var(--s2);
+  font: inherit;
+  font-size: var(--t-small);
+  color: var(--wash);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.filters__clear:hover {
+  color: var(--paper);
+}
+
+.filters__clear:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+:host ::ng-deep .search__field {
+  flex: 1;
+}
+
+:host ::ng-deep .search__field input {
+  width: 100%;
+  min-height: 2.75rem;
+}
+
+/* --- Results ---------------------------------------------------------- */
+
+.results {
+  padding-top: var(--s6);
+}
+
+.results__count {
+  display: block;
+  margin-bottom: var(--s3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: var(--s3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.card-link {
+  display: block;
+  height: 100%;
+  text-decoration: none;
+}
+
+:host ::ng-deep .subject-card {
+  height: 100%;
+  border: 1px solid var(--wash);
+  transition:
+    border-color 120ms ease,
+    transform 120ms ease;
+}
+
+.card-link:hover ::ng-deep .subject-card {
+  border-color: var(--ink);
+  transform: translateY(-2px);
+}
+
+:host ::ng-deep .subject-card .p-card-body {
+  min-height: 8.5rem;
+}
+
+.card__code {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--t-code);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.card__name {
+  display: block;
+  flex: 1;
+  font-size: var(--t-small);
+  color: var(--slate);
+}
+
+.card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: auto;
+  padding-top: var(--s3);
+}
+
+/* --- Search hits ------------------------------------------------------ */
+
+.hit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--wash);
+}
+
+.hit {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--s3);
+  padding-block: var(--s3);
+  border-bottom: 1px solid var(--wash);
+}
+
+.hit__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hit__name {
+  overflow-wrap: anywhere;
+}
+
+.hit__where {
+  text-decoration: none;
+}
+
+.hit__where:hover {
+  text-decoration: underline;
+}
+
+/* The extension, set as data rather than drawn as an icon. Colour comes from
+ * the tag's `contrast` severity in the preset; only the type is set here. */
+:host ::ng-deep .type-tag {
+  font-family: var(--font-data);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  min-width: 3.25rem;
+  justify-content: center;
+}
+
+/* A pButton on an anchor keeps the anchor's underline unless told otherwise. */
+:host ::ng-deep a[pButton] {
+  text-decoration: none;
+}
+
+:host ::ng-deep .row-ghost {
+  margin-bottom: var(--s2);
+}
+
+@media (max-width: 40rem) {
+  .hit {
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    row-gap: var(--s2);
+  }
+
+  .hit__size,
+  .hit a[pButton] {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* One card per row on a phone — the even height that keeps the desktop grid
+ * tidy only costs scrolling here. */
+@media (max-width: 30rem) {
+  :host ::ng-deep .subject-card .p-card-body {
+    min-height: 0;
+  }
+}

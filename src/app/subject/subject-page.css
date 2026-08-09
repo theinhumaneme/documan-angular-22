@@ -1,0 +1,187 @@
+/* The subject header reuses the locator's ink plate, so arriving from the
+ * finder feels like staying in the same drawer rather than changing pages. */
+.head {
+  --p-focus-ring-color: var(--signal);
+  --p-skeleton-background: var(--ink-lift);
+  --p-tag-secondary-background: transparent;
+  --p-tag-secondary-color: var(--wash);
+
+  background: var(--ink);
+  color: var(--paper);
+  padding-block: var(--s5) var(--s6);
+}
+
+.head__address {
+  color: var(--signal);
+  text-decoration: none;
+  letter-spacing: 0.14em;
+}
+
+.head__address:hover {
+  text-decoration: underline;
+}
+
+.head__code {
+  font-size: var(--t-locator);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  margin-block: var(--s2) var(--s1);
+}
+
+.head__name {
+  font-size: var(--t-display);
+  font-family: var(--font-display);
+  font-weight: 500;
+  color: var(--wash);
+  line-height: 1.1;
+}
+
+.head__tags {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+
+:host ::ng-deep .head .p-tag {
+  border: 1px solid var(--ink-rule);
+}
+
+:host ::ng-deep .head__ghost {
+  display: block;
+  margin-top: var(--s3);
+}
+
+/* --- Files ------------------------------------------------------------ */
+
+.files {
+  padding-top: var(--s6);
+}
+
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--wash);
+}
+
+/* The file total belongs to the page, not to the first unit, so it needs room
+ * beneath it — otherwise it reads as a caption on "Unit 1". */
+.files .section-label {
+  padding-bottom: var(--s4);
+}
+
+/* A unit heading over its own list. The rule sits under the heading so the
+ * group reads as one block rather than as a title floating above rows. */
+.group {
+  margin-bottom: var(--s6);
+}
+
+.group__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s4);
+  font-family: var(--font-display);
+  font-size: var(--t-heading);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding-bottom: var(--s2);
+}
+
+.group__count {
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.file {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--s3);
+  padding-block: var(--s3);
+  border-bottom: 1px solid var(--wash);
+}
+
+/* Starring a file. Ink, like every other state in the app — amber marks the
+ * academic address and nothing else, so a star cannot use it. */
+.star {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--slate);
+  cursor: pointer;
+}
+
+.star:hover:not(:disabled) {
+  border-color: var(--wash);
+  color: var(--ink);
+}
+
+.star--on {
+  color: var(--ink);
+}
+
+/* Signed out, the star still says the feature is there, so it must not fade to
+ * the rule wash — that is 1.13:1 on paper. Mixed back towards the ink instead. */
+.star:disabled {
+  color: color-mix(in srgb, var(--slate) 55%, var(--paper));
+  cursor: not-allowed;
+}
+
+.file__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.file__name {
+  overflow-wrap: anywhere;
+}
+
+/* View and Download sit together as one cell, so the row keeps its four
+ * columns and the two controls cannot drift apart as names change length. */
+.file__tools {
+  display: flex;
+  gap: var(--s2);
+}
+
+.file__act {
+  white-space: nowrap;
+}
+
+/* The extension, set as data rather than drawn as an icon. Colour comes from
+ * the tag's `contrast` severity in the preset; only the type is set here. */
+:host ::ng-deep .type-tag {
+  font-family: var(--font-data);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  min-width: 3.25rem;
+  justify-content: center;
+}
+
+:host ::ng-deep .row-ghost {
+  display: block;
+  margin-bottom: var(--s2);
+}
+
+/* Narrow screens: the two targets move under the name rather than shrinking,
+ * and the type tag aligns with the first line of the name. */
+@media (max-width: 30rem) {
+  .file {
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    row-gap: var(--s2);
+  }
+
+  .file__tools {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

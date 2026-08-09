@@ -1,0 +1,228 @@
+/* Console furniture, shared by the admin, moderation and upload screens.
+ *
+ * Consoles are the densest screens in the app, so they get the same ink band
+ * and hairline ledger as everywhere else and nothing extra — no panels, no
+ * shadows. What distinguishes a console is the amount of information per row,
+ * not a different visual language.
+ */
+
+:host ::ng-deep .console__error {
+  margin-block: var(--s5) 0;
+  max-width: 40rem;
+}
+
+/* A row: who on the left, what they may do on the right. Two columns on a wide
+ * screen, stacked on a narrow one — no table to rebuild at the breakpoint. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4) var(--s6);
+  justify-content: space-between;
+}
+
+.row__who {
+  min-width: 14rem;
+}
+
+.row__username {
+  font-family: var(--font-data);
+  font-weight: 500;
+}
+
+.row__you {
+  margin-left: var(--s2);
+  background: var(--ink);
+  color: var(--paper);
+  padding: 1px 6px;
+  letter-spacing: 0.12em;
+}
+
+.row__name {
+  margin-top: var(--s1);
+}
+
+.row__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s5);
+}
+
+.control {
+  display: block;
+}
+
+.control > .label {
+  display: block;
+  margin-bottom: var(--s2);
+}
+
+.grants {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  /* Lines the switches up with the select beside them, which carries a label. */
+  padding-top: 1.4rem;
+}
+
+.grant {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--t-small);
+}
+
+/* Native select, dressed to match the form fields elsewhere. Two-pixel corners
+ * and the rule wash, like every other bordered control in the app. */
+.picker {
+  font: inherit;
+  font-size: var(--t-small);
+  padding: var(--s2) var(--s3);
+  min-width: 9rem;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--wash);
+  border-radius: var(--radius);
+}
+
+.picker:hover {
+  border-color: var(--slate);
+}
+
+.picker:focus-visible,
+.grant input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Ink, like every other state in the app — amber marks the address only. */
+.grant input {
+  accent-color: var(--ink);
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+}
+
+/* Holds its width even when empty — your own row has no delete button, and
+ * without this the role and grant columns would shift out of line on it. */
+.row__danger {
+  padding-top: 1.4rem;
+  min-width: 9rem;
+}
+
+/* --- The moderation queue -------------------------------------------- */
+
+/* The score line comes before the title here, unlike the blog feed. In a queue
+ * the number is the reason the row is where it is, so it reads first. */
+.queue__item {
+  flex: 1;
+  max-width: 40rem;
+}
+
+.queue__score {
+  margin-bottom: var(--s2);
+}
+
+.queue__title {
+  font-family: var(--font-display);
+  font-size: var(--t-subhead);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.queue__excerpt {
+  margin-top: var(--s2);
+  color: var(--slate);
+}
+
+/* A comment is the thing being judged, so it is shown in full and in body ink
+ * rather than held back like a post's summary. */
+.queue__excerpt--comment {
+  color: var(--ink);
+  white-space: pre-wrap;
+  margin-bottom: var(--s2);
+}
+
+.queue__empty {
+  color: var(--slate);
+  padding-block: var(--s2) var(--s5);
+}
+
+/* --- Library access ---------------------------------------------------
+ *
+ * Which department, year or semester an account maintains. Behind a toggle on
+ * the row rather than always open: most accounts are not maintainers, and a
+ * grant list under every one of them would bury the roles and permissions this
+ * console is actually for.
+ */
+.scopes {
+  flex-basis: 100%;
+  margin-top: var(--s3);
+}
+
+.scopes__toggle {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-small);
+  color: var(--slate);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.scopes__toggle:hover {
+  color: var(--ink);
+}
+
+/* Set in from the row, so a panel plainly belongs to the account above it
+   rather than floating between two. */
+.scopes__panel {
+  margin-top: var(--s3);
+  padding-left: var(--s4);
+  border-left: 2px solid var(--wash);
+}
+
+.scopes__empty {
+  font-size: var(--t-small);
+  color: var(--slate);
+}
+
+.scopes__list {
+  list-style: none;
+  margin: 0 0 var(--s4);
+  padding: 0;
+  font-size: var(--t-small);
+}
+
+.scopes__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.scopes__revoke {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-small);
+  color: var(--alarm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.scopes__revoke:hover {
+  color: var(--alarm-deep);
+}
+
+.scopes__grant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s4);
+}

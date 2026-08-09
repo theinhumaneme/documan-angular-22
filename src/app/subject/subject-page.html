@@ -1,0 +1,134 @@
+@if (loadingSubject()) {
+  <section class="head">
+    <div class="wrap">
+      <p-skeleton width="8rem" height="1rem" />
+      <p-skeleton width="min(20rem, 70%)" height="4rem" styleClass="head__ghost" />
+    </div>
+  </section>
+} @else if (missing()) {
+  <!-- .state caps its own width, so it must not share an element with .wrap:
+       the two max-widths would centre it away from the page's left edge. -->
+  <section class="wrap">
+    <div class="state">
+      <h2>Nothing filed here</h2>
+      <p>
+        There is no subject <b>{{ code() }}</b> at {{ dept() }} · {{ yr() }} · {{ sem() }}. The code
+        may have changed, or the address may be wrong.
+      </p>
+      <p class="state__action">
+        <a pButton severity="contrast" [routerLink]="backLink()">Back to the shelf</a>
+      </p>
+    </div>
+  </section>
+} @else {
+  <section class="head">
+    <div class="wrap">
+      <a class="head__address data" [routerLink]="backLink()">
+        {{ address()?.department?.code }} · {{ address()?.year?.code }} ·
+        {{ address()?.semester?.code }}
+      </a>
+      <h1 class="head__code">{{ subject()?.code }}</h1>
+      <p class="head__name">{{ subject()?.name }}</p>
+      <p class="head__tags">
+        @if (subject()?.theory) {
+          <p-tag value="Theory" severity="secondary" />
+        }
+        @if (subject()?.lab) {
+          <p-tag value="Lab" severity="secondary" />
+        }
+      </p>
+    </div>
+  </section>
+
+  <section class="wrap files">
+    @if (files.isLoading()) {
+      <p class="label">Loading files</p>
+      @for (n of [1, 2, 3]; track n) {
+        <p-skeleton height="3.5rem" styleClass="row-ghost" />
+      }
+    } @else if (files.error()) {
+      <div class="state">
+        <h2>Files could not be loaded</h2>
+        <p>Reload the page. If it keeps happening, the file service is likely down.</p>
+      </div>
+      <!-- Counted from everything filed here, not from the response alone: the
+           coursefiles are held locally until the server has a column for them. -->
+    } @else if (fileCount() === 0) {
+      <div class="state">
+        <h2>No files yet</h2>
+        <p>Nothing has been uploaded for {{ subject()?.name }}. Check back before the exam.</p>
+      </div>
+    } @else {
+      <h2 class="label section-label">
+        {{ fileCount() }} {{ fileCount() === 1 ? 'file' : 'files' }} · {{ totalSize() }}
+      </h2>
+
+      <!-- Grouped by unit and lab, the way the syllabus divides a subject. The
+           unit comes from the file name because the API does not carry one —
+           see groupFiles in api.ts. -->
+      @for (group of groups(); track group.label) {
+        <section class="group">
+          <h3 class="group__heading">
+            {{ group.label }}
+            <span class="data group__count">
+              {{ group.files.length }} {{ group.files.length === 1 ? 'file' : 'files' }}
+            </span>
+          </h3>
+          <ul class="file-list">
+            @for (file of group.files; track file.id) {
+              <li class="file">
+                <p-tag severity="contrast" [value]="extensionOf(file.name)" styleClass="type-tag" />
+                <span class="file__body">
+                  <span class="file__name">{{ file.name }}</span>
+                  <span class="data">{{ formatSize(file.size) }}</span>
+                </span>
+                <button
+                  type="button"
+                  class="star"
+                  [class.star--on]="starred(file)"
+                  [disabled]="!signedIn()"
+                  [attr.aria-pressed]="starred(file)"
+                  [attr.title]="signedIn() ? 'Star this file' : 'Log in to star files'"
+                  [attr.aria-label]="
+                    (starred(file) ? 'Remove ' : 'Star ') + file.name + ' in favourites'
+                  "
+                  (click)="toggleStar(file)"
+                >
+                  <i
+                    class="pi"
+                    [class.pi-star-fill]="starred(file)"
+                    [class.pi-star]="!starred(file)"
+                    aria-hidden="true"
+                  ></i>
+                </button>
+                <!-- Read it here, or keep a copy: two intentions, two controls.
+                     View is filled because opening a file is what most readers
+                     came to do. -->
+                <span class="file__tools">
+                  <a
+                    pButton
+                    severity="contrast"
+                    class="file__act"
+                    [href]="viewUrl(file)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    [attr.aria-label]="'View ' + file.name"
+                    >View</a
+                  >
+                  <a
+                    pButton
+                    severity="contrast"
+                    class="file__act"
+                    [href]="downloadUrl(file)"
+                    [attr.aria-label]="'Download ' + file.name"
+                    >Download</a
+                  >
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  </section>
+}

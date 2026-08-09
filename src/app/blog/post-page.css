@@ -1,0 +1,204 @@
+/* The post, then the thread.
+ *
+ * The vote column sits in a gutter beside the body so the reading measure is
+ * not interrupted by controls. On a phone there is no room for a gutter, so it
+ * moves above the text and lies on its side.
+ */
+
+.crumb {
+  color: var(--ink-quiet);
+  text-decoration: none;
+}
+
+.crumb:hover {
+  color: var(--paper);
+}
+
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4);
+  margin-top: var(--s4);
+}
+
+.byline__author {
+  font-size: var(--t-small);
+  color: var(--paper);
+}
+
+/* Metadata on ink: the slate used on paper would fall below a readable
+   contrast against it, so it lifts to the rule wash. */
+.byline .data {
+  color: var(--wash);
+}
+
+.article {
+  padding-block: var(--s6);
+}
+
+:host ::ng-deep .article__error {
+  margin-bottom: var(--s5);
+  max-width: 34rem;
+}
+
+.article__grid {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  gap: var(--s5);
+  align-items: start;
+}
+
+.article__votes {
+  /* Sticks alongside a long post so the reader can vote at the end without
+     scrolling back to the top for the control. */
+  position: sticky;
+  top: var(--s4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s6);
+  padding-top: var(--s5);
+  border-top: 1px solid var(--wash);
+}
+
+/* Backing out of a comment edit. Deleting asks through ConfirmDialog instead. */
+.confirm__cancel {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-small);
+  color: var(--slate);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.confirm__cancel:hover {
+  color: var(--ink);
+}
+
+/* --- The thread ------------------------------------------------------- */
+
+.thread {
+  padding-bottom: var(--s7);
+}
+
+/* The count and the sort share a line. The count keeps the section label's own
+   top spacing, so the row is aligned on the baseline rather than centred. */
+.thread__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.thread__closed,
+.thread__empty {
+  color: var(--slate);
+  max-width: 34rem;
+  padding-block: var(--s2) var(--s5);
+}
+
+.add {
+  max-width: 34rem;
+  padding-bottom: var(--s5);
+}
+
+.add textarea {
+  width: 100%;
+}
+
+.comment__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s3);
+}
+
+.comment__author {
+  font-weight: 600;
+  font-size: var(--t-small);
+}
+
+/* Marks the post's own author in their thread. Ink, not amber. */
+.comment__badge {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 1px 6px;
+  letter-spacing: 0.12em;
+}
+
+.comment__content {
+  margin-top: var(--s3);
+  max-width: 34rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.comment__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4);
+  margin-top: var(--s3);
+}
+
+.comment__edit {
+  max-width: 34rem;
+  margin-top: var(--s3);
+}
+
+.comment__edit textarea {
+  width: 100%;
+}
+
+/* A text-weight action inside a row of content, where a button would shout. */
+.link-action {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-small);
+  color: var(--slate);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-action:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 40rem) {
+  .article__grid {
+    grid-template-columns: 1fr;
+    /* Tight, so the control reads as attached to the post rather than floating
+       in a band of its own. */
+    gap: var(--s3);
+  }
+
+  .article__votes {
+    position: static;
+  }
+
+  /* Laid on its side once the gutter is gone.
+   *
+   * The control is a column because it lives in a 3rem gutter beside the text.
+   * At this width the grid is one column, so that gutter does not exist, and a
+   * vertical stack of arrow, score, arrow ends up marooned above the article
+   * with nothing beside it — reading as a widget that lost its place rather
+   * than as the post's score. Horizontal, it is a short bar under the heading.
+   *
+   * ::ng-deep because the control is its own component; the `.vote--row`
+   * modifier it already ships cannot be applied from here, since which layout
+   * to use is a question about the width of this page, not about the control. */
+  :host ::ng-deep .article__votes .vote {
+    flex-direction: row;
+    gap: var(--s2);
+  }
+}

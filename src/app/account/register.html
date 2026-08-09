@@ -1,0 +1,143 @@
+<section class="head-band">
+  <div class="wrap">
+    <span class="label head-band__eyebrow">Account</span>
+    <h1 class="head-band__title">Create an account</h1>
+    <p class="head-band__standfirst">
+      @if (stage() === 'details') {
+        Reading needs no account. Register to post, comment and vote — and tell us where you study,
+        so the library opens on your own year.
+      } @else {
+        We emailed a code to {{ sentTo() }}. Enter it to finish.
+      }
+    </p>
+  </div>
+</section>
+
+<section class="wrap">
+  @if (stage() === 'details') {
+    <form class="form" (submit)="submitDetails($event)">
+      @if (error()) {
+        <p-message severity="error" styleClass="form__field">{{ error() }}</p-message>
+      }
+
+      <label class="form__field">
+        <span class="label">Email</span>
+        <input
+          pInputText
+          name="email"
+          type="email"
+          autocomplete="email"
+          autocapitalize="none"
+          [ngModel]="email()"
+          (ngModelChange)="email.set($event)"
+        />
+      </label>
+
+      <label class="form__field">
+        <span class="label">Password</span>
+        <input
+          pInputText
+          type="password"
+          name="password"
+          autocomplete="new-password"
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+        />
+      </label>
+
+      <label class="form__field">
+        <span class="label">First name</span>
+        <input
+          pInputText
+          name="firstName"
+          autocomplete="given-name"
+          [ngModel]="firstName()"
+          (ngModelChange)="firstName.set($event)"
+        />
+      </label>
+
+      <label class="form__field">
+        <span class="label">Last name</span>
+        <input
+          pInputText
+          name="lastName"
+          autocomplete="family-name"
+          [ngModel]="lastName()"
+          (ngModelChange)="lastName.set($event)"
+        />
+      </label>
+
+      <label class="form__field">
+        <span class="label">Department</span>
+        <select class="select" (change)="departmentId.set(asId($event))">
+          <option value="">Choose a department</option>
+          @for (department of departments(); track department.id) {
+            <option [value]="department.id">{{ department.name }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="form__field">
+        <span class="label">Year</span>
+        <select class="select" (change)="yearId.set(asId($event))">
+          <option value="">Choose a year</option>
+          @for (year of years(); track year.id) {
+            <option [value]="year.id">{{ year.name }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="form__field">
+        <span class="label">Semester</span>
+        <select class="select" (change)="semesterId.set(asId($event))">
+          <option value="">Choose a semester</option>
+          @for (semester of semesters(); track semester.id) {
+            <option [value]="semester.id">{{ semester.name }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="form__check">
+        <input type="checkbox" (change)="acceptedTerms.set(checked($event))" />
+        <span>I accept the <a routerLink="/terms">terms and privacy notice</a>.</span>
+      </label>
+
+      <!-- Clerk mounts its bot-protection widget here. Removing this element does
+           not disable the check; it makes it fail with nothing on screen. -->
+      <div id="clerk-captcha"></div>
+
+      <div class="form__actions">
+        <button pButton severity="contrast" type="submit" [disabled]="busy()">
+          {{ busy() ? 'Creating…' : 'Create account' }}
+        </button>
+      </div>
+
+      <p class="form__hint">Already registered? <a routerLink="/login">Log in</a>.</p>
+    </form>
+  } @else {
+    <form class="form" (submit)="submitCode($event)">
+      @if (error()) {
+        <p-message severity="error" styleClass="form__field">{{ error() }}</p-message>
+      }
+
+      <label class="form__field">
+        <span class="label">Verification code</span>
+        <input
+          pInputText
+          name="code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          [ngModel]="code()"
+          (ngModelChange)="code.set($event)"
+        />
+        <span class="form__hint">Check your inbox, and the spam folder.</span>
+      </label>
+
+      <div class="form__actions">
+        <button pButton severity="contrast" type="submit" [disabled]="busy()">
+          {{ busy() ? 'Verifying…' : 'Finish' }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

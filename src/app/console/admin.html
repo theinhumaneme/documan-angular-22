@@ -1,0 +1,205 @@
+<section class="head-band">
+  <div class="wrap">
+    <span class="label head-band__eyebrow">Admin console</span>
+    <h1 class="head-band__title">Users</h1>
+    <p class="head-band__standfirst">
+      Changes here take effect as you make them. There is nothing to save.
+    </p>
+    <p class="console__nav">
+      <a routerLink="/moderation">Moderation</a>
+      <a routerLink="/manage">Library management</a>
+    </p>
+  </div>
+</section>
+
+<section class="wrap">
+  @if (error()) {
+    <p-message severity="error" styleClass="console__error">{{ error() }}</p-message>
+  }
+
+  <span class="label section-label">
+    {{ users().length }} {{ users().length === 1 ? 'account' : 'accounts' }}
+  </span>
+
+  <ul class="ledger">
+    @for (user of users(); track user.id) {
+      <li class="row">
+        <div class="row__who">
+          <span class="row__username">{{ user.username }}</span>
+          @if (isMe(user)) {
+            <span class="label row__you">You</span>
+          }
+          <p class="row__name">{{ user.firstName }} {{ user.lastName }}</p>
+          <p class="data">{{ user.email }}</p>
+          <p class="data">
+            {{ postCount(user) }} {{ postCount(user) === 1 ? 'post' : 'posts' }} ·
+            {{ commentCount(user) }} {{ commentCount(user) === 1 ? 'comment' : 'comments' }} ·
+            joined {{ formatDate(user.dateCreated) }}
+          </p>
+        </div>
+
+        <!-- Native select and checkboxes rather than components. Each control
+             here is one fact written straight through, so there is no form
+             state to manage, nothing to bind two ways, and no value accessor
+             in the way. They are also the better controls on a phone, where
+             the platform picker beats a custom overlay. -->
+        <div class="row__controls">
+          <label class="control">
+            <span class="label">Role</span>
+            <select
+              class="picker"
+              [value]="user.role"
+              [attr.aria-label]="'Role for ' + user.username"
+              (change)="setRole(user, asRole($event))"
+            >
+              @for (role of roles; track role.value) {
+                <option [value]="role.value" [selected]="role.value === user.role">
+                  {{ role.label }}
+                </option>
+              }
+            </select>
+          </label>
+
+          <div class="grants">
+            <label class="grant">
+              <input
+                type="checkbox"
+                [checked]="user.canPost"
+                (change)="setCanPost(user, checked($event))"
+              />
+              <span>Write posts</span>
+            </label>
+            <label class="grant">
+              <input
+                type="checkbox"
+                [checked]="user.canComment"
+                (change)="setCanComment(user, checked($event))"
+              />
+              <span>Comment</span>
+            </label>
+            <label class="grant">
+              <input
+                type="checkbox"
+                [checked]="user.verified"
+                (change)="setVerified(user, checked($event))"
+              />
+              <span>Verified</span>
+            </label>
+          </div>
+
+          <div class="row__danger">
+            @if (!isMe(user)) {
+              <button
+                pButton
+                severity="danger"
+                size="small"
+                type="button"
+                (click)="confirming.set(user.id)"
+              >
+                Delete account
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Which part of the library this account maintains.
+             Behind a toggle because most rows are not maintainers, and a grant
+             list under every account would bury the roles and permissions this
+             console exists for. -->
+        @if (canMaintain(user)) {
+          <div class="scopes">
+            <button type="button" class="scopes__toggle" (click)="toggleScopes(user)">
+              {{ openScopes() === user.id ? 'Hide' : 'Manage' }} library access
+            </button>
+
+            @if (openScopes() === user.id) {
+              <div class="scopes__panel">
+                @if (grants().length === 0) {
+                  <p class="scopes__empty">No part of the library granted yet.</p>
+                } @else {
+                  <ul class="scopes__list">
+                    @for (scope of grants(); track scope.id) {
+                      <li class="scopes__item">
+                        <span>{{ describe(scope) }}</span>
+                        <button
+                          type="button"
+                          class="scopes__revoke"
+                          (click)="revokeGrant(user, scope)"
+                        >
+                          Revoke
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                }
+
+                <!-- Narrowing left to right. Leaving year unset grants the whole
+                     department; leaving semester unset grants the whole year. -->
+                <div class="scopes__grant">
+                  <label class="control">
+                    <span class="label">Department</span>
+                    <select
+                      class="picker"
+                      [value]="grantDepartment() ?? ''"
+                      (change)="
+                        grantDepartment.set(asId($event));
+                        grantYear.set(null);
+                        grantSemester.set(null)
+                      "
+                    >
+                      <option value="">Choose one</option>
+                      @for (d of departments(); track d.id) {
+                        <option [value]="d.id">{{ d.name }}</option>
+                      }
+                    </select>
+                  </label>
+
+                  <label class="control">
+                    <span class="label">Year</span>
+                    <select
+                      class="picker"
+                      [value]="grantYear() ?? ''"
+                      [disabled]="grantDepartment() === null"
+                      (change)="grantYear.set(asId($event)); grantSemester.set(null)"
+                    >
+                      <option value="">Every year</option>
+                      @for (y of years(); track y.id) {
+                        <option [value]="y.id">{{ y.name }}</option>
+                      }
+                    </select>
+                  </label>
+
+                  <label class="control">
+                    <span class="label">Semester</span>
+                    <select
+                      class="picker"
+                      [value]="grantSemester() ?? ''"
+                      [disabled]="!semesterAvailable()"
+                      (change)="grantSemester.set(asId($event))"
+                    >
+                      <option value="">Every semester</option>
+                      @for (s of semesters(); track s.id) {
+                        <option [value]="s.id">{{ s.name }}</option>
+                      }
+                    </select>
+                  </label>
+
+                  <button pButton size="small" type="button" (click)="addGrant(user)">Grant</button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </li>
+    }
+  </ul>
+</section>
+
+<app-confirm-dialog
+  [open]="pendingDelete() !== null"
+  [title]="pendingDelete()?.title ?? ''"
+  [detail]="pendingDelete()?.detail ?? ''"
+  [confirmLabel]="pendingDelete()?.label ?? 'Delete'"
+  (confirmed)="confirmDelete()"
+  (dismissed)="confirming.set(null)"
+/>

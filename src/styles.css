@@ -1,0 +1,440 @@
+/* Documan design system.
+ *
+ * Direction: cyanotype. A subject in Documan has an address — department,
+ * year, semester — the way a book on a shelf has a call number. The interface
+ * is built out of that address, drawn in Prussian ink on blueprint paper.
+ *
+ * Components come from PrimeNG. Their appearance is driven by the Cyanotype
+ * preset in `app/theme.ts`, which owns colour, radius and type for every
+ * component. What lives here is what a component library does not supply:
+ * the tokens the preset is derived from, page layout, and the two type roles
+ * the design uses outside of components.
+ *
+ * Colour discipline: --signal appears in exactly one role, marking the
+ * address. In PrimeNG terms it is the primary colour, so any component that
+ * marks a selection inherits the rule for free.
+ */
+
+:root {
+  /* Ink — Prussian blue. Text, and the ground of the locator panel. */
+  --ink: #10243e;
+  /* Ink lifted off the panel: hover fills and placeholder blocks. */
+  --ink-lift: #1f3b5e;
+  /* Borders drawn on --ink. 3.3:1 — the floor for a control boundary. */
+  --ink-rule: #4f73a6;
+  /* Text held back on --ink: unset address parts, unreachable choices.
+     4.7:1 — quiet, but never below the readable minimum. */
+  --ink-quiet: #7a90ad;
+  /* Blueprint paper: an off-white with a cool cast. Page ground. */
+  --paper: #edf0f5;
+  /* A sheet laid on the paper: panels, rails and rows that need to lift off
+     the page without drawing a box around themselves. */
+  --sheet: #f7f9fb;
+  /* The brightest surface, for a card sitting on a sheet. The ramp is
+     paper → sheet → card, and nothing goes brighter than this. */
+  --card: #ffffff;
+  /* Foreground on any filled control — ink, alarm, or a row action. Its own
+     name rather than reusing --card, because a fill and the text on it are
+     two decisions that can move apart. */
+  --on-ink: #ffffff;
+  /* The rule wash: borders and dividers. */
+  --wash: #dce3ed;
+  /* Metadata and secondary text. 4.7:1 on --paper — do not go lighter. */
+  --slate: #5a6b84;
+  /* Highlighter amber. 7.3:1 against --ink. Never use as text on --paper. */
+  --signal: #eda200;
+  /* The one red: an action that cannot be undone, and nothing else. 6.4:1
+     against white, 5.5:1 on --paper. Matched by the preset's `red` ramp, so a
+     PrimeNG `danger` control and a hand-drawn one are the same colour. */
+  --alarm: #a4262c;
+  /* --alarm pressed. Darkened rather than tinted, so a filled control still
+     visibly reacts to a press. */
+  --alarm-deep: #7d1d21;
+
+  --font-display: 'Rajdhani', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-data: 'IBM Plex Mono', ui-monospace, monospace;
+  /* The wordmark, and only the wordmark. Rock Salt is what the Flask app set
+     "Documan" in — it is the brand, carried over rather than reinvented. It is
+     a handwriting face, so it is never tracked out, uppercased or asked to set
+     anything longer than the one word. */
+  --font-brand: 'Rock Salt', var(--font-display);
+
+  /* Descending. --t-heading and --t-subhead fill the gap between the display
+     sizes and body: a section heading inside a page, and a row title. Both
+     were repeated as literals across five stylesheets before they were named. */
+  --t-locator: clamp(2.75rem, 13vw, 5.5rem);
+  --t-display: clamp(1.75rem, 6vw, 2.5rem);
+  --t-code: 1.5rem;
+  --t-heading: 1.25rem;
+  --t-subhead: 1.125rem;
+  --t-small: 0.875rem;
+  --t-micro: 0.75rem;
+  --t-label: 0.6875rem;
+
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2rem;
+  --s7: 3rem;
+  --s8: 4.5rem;
+
+  --measure: 68rem;
+
+  /* The drafting-template corner, not a rounded UI corner. The same decision
+     as `primitive.borderRadius` in the Cyanotype preset, stated here for the
+     hand-drawn controls PrimeNG does not supply. Change both together. */
+  --radius: 2px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.05;
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+/* Links take the colour of what they sit in rather than the browser's blue.
+ *
+ * The exclusion is load-bearing. This file is unlayered, and unlayered rules
+ * beat every layered one regardless of specificity, so a bare `a` selector
+ * here overrides PrimeNG's own label colour inside the `primeng` layer — which
+ * left `<a pButton>` download links drawing their label in body ink on an ink
+ * fill. Anchors styled as buttons keep the component's colour. */
+a:not(.p-button) {
+  color: inherit;
+}
+
+/* An anchor styled as a button is still an anchor, so it arrives underlined.
+ * Cleared here rather than in each component that happens to use one. */
+a.p-button {
+  text-decoration: none;
+}
+
+/* --- Type roles the components do not cover -------------------------- */
+
+/* Small tracked caps used for field names and result counts. */
+.label {
+  font-family: var(--font-data);
+  font-size: var(--t-label);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+
+/* Machine-readable values: sizes, dates, extensions, addresses. */
+.data {
+  font-family: var(--font-data);
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+}
+
+/* --- Page layout ------------------------------------------------------ */
+
+.wrap {
+  width: 100%;
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding-inline: var(--s4);
+}
+
+@media (min-width: 48rem) {
+  .wrap {
+    padding-inline: var(--s6);
+  }
+}
+
+/* Guidance and empty screens: page content, not a component. Never put this
+ * on the same element as .wrap — the two max-widths would fight and centre
+ * the text away from the page's left edge. */
+.state {
+  padding: var(--s7) 0;
+  max-width: 34rem;
+}
+
+.state h2 {
+  font-size: var(--t-display);
+  margin-bottom: var(--s2);
+}
+
+.state p {
+  color: var(--slate);
+}
+
+.state__action {
+  margin-top: var(--s4);
+}
+
+/* --- Page furniture --------------------------------------------------
+ *
+ * Every screen outside the library — the blog, the account, the consoles —
+ * is built from the five pieces below. They live here rather than in each
+ * component because a page head that is defined eleven times drifts eleven
+ * ways, and because the library pages already established the vocabulary:
+ * an ink band states where you are, paper carries the content.
+ *
+ * The library's own two screens keep their bespoke heads: the locator is the
+ * product's signature and the subject head sets a code at display size.
+ * Neither is furniture, so neither is expressed here.
+ */
+
+/* The ink band at the top of a page: a mono eyebrow over a display title. */
+.head-band {
+  background: var(--ink);
+  color: var(--paper);
+  padding-block: var(--s6) var(--s5);
+}
+
+.head-band__eyebrow {
+  color: var(--ink-quiet);
+  display: block;
+  margin-bottom: var(--s2);
+}
+
+.head-band__title {
+  font-size: var(--t-display);
+  max-width: 40rem;
+}
+
+.head-band__standfirst {
+  color: var(--wash);
+  max-width: 38rem;
+  margin-top: var(--s3);
+}
+
+/* Sideways links between the consoles, inside a head-band. Furniture rather
+   than a console detail: library management, moderation and the admin console
+   all carry this row, and while it lived in `console.css` the third one — a
+   different component, so a different scope — silently got no styles at all
+   and ran its links together. Anything worn by more than one screen belongs
+   here, where every screen can see it. */
+.console__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  margin-top: var(--s4);
+  font-size: var(--t-small);
+}
+
+.console__nav a {
+  color: var(--wash);
+}
+
+.console__nav a:hover {
+  color: var(--paper);
+}
+
+/* Body copy meant to be read rather than scanned. The measure is the point:
+ * roughly 65 characters, which is where a line stops being work. */
+.prose {
+  max-width: 34rem;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.prose > * + * {
+  margin-top: var(--s4);
+}
+
+/* A single-column form. Bounded so the fields do not stretch to the page
+ * measure, which would make a two-word field look like a paragraph. */
+.form {
+  max-width: 34rem;
+  padding-block: var(--s6);
+}
+
+.form__field {
+  display: block;
+  margin-bottom: var(--s4);
+}
+
+.form__field > .label {
+  display: block;
+  margin-bottom: var(--s2);
+}
+
+/* Full width inside the form column, whatever the control is.
+ *
+ * `select` was missing from this list, and a native select sizes to its widest
+ * option — so Department, Year and Semester each came out a different width,
+ * stepping down the form. Everything in a field is the field's width. */
+.form__field input,
+.form__field select,
+.form__field textarea,
+.form__field .p-select,
+.form__field .p-inputtext,
+.form__field .p-textarea {
+  width: 100%;
+}
+
+/* A native select dressed as a PrimeNG input.
+ *
+ * These are plain `<select>` elements while every other control on the form is a
+ * PrimeNG component, so they inherited nothing: 19px tall against the inputs'
+ * 38px, 13px Arial against 16px IBM Plex, and the browser's grey border rather
+ * than the theme's. Beside a styled input it read as a bug, because it was one.
+ *
+ * Dressed rather than replaced. A native select keeps the platform's own picker
+ * — the wheel on iOS, the keyboard behaviour everywhere — which a div-based
+ * replacement has to reimplement and usually gets wrong. The values below are
+ * the preset's own tokens rather than copies of them, so this tracks the theme
+ * instead of drifting from it the first time a colour changes. */
+.form__field select {
+  appearance: none;
+  font: inherit;
+  /* `font: inherit` brings the body's line-height with it, which is set for
+   * reading prose — 24.8px against the inputs' `normal`, making the select 4.8px
+   * taller than every field around it. A control is one line of text, not a
+   * paragraph. */
+  line-height: normal;
+  color: var(--p-form-field-color);
+  background-color: var(--p-form-field-background);
+  border: 1px solid var(--p-form-field-border-color);
+  border-radius: var(--p-form-field-border-radius);
+  padding: var(--p-form-field-padding-y) var(--p-form-field-padding-x);
+  box-shadow: var(--p-form-field-shadow);
+  transition: border-color var(--p-form-field-transition-duration);
+  /* Room for the chevron, so a long department name does not run underneath it.
+   * Two gradients rather than an SVG so the mark follows `currentColor` and
+   * needs no second definition for a future dark scheme. */
+  padding-right: calc(var(--p-form-field-padding-x) * 2 + 0.75rem);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right calc(var(--p-form-field-padding-x) + 0.3rem) center,
+    right var(--p-form-field-padding-x) center;
+  background-size:
+    0.3rem 0.3rem,
+    0.3rem 0.3rem;
+  background-repeat: no-repeat;
+}
+
+.form__field select:hover {
+  border-color: var(--p-form-field-hover-border-color);
+}
+
+.form__field select:focus-visible {
+  border-color: var(--p-form-field-focus-border-color);
+  outline: var(--p-form-field-focus-ring-width) solid var(--p-form-field-focus-ring-color);
+  outline-offset: var(--p-form-field-focus-ring-offset);
+}
+
+/* A checkbox or switch beside its own sentence. The control keeps its size and
+ * the text takes the remaining width, so a two-line label stays aligned to the
+ * first line rather than centring against the box. */
+.form__check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+
+.form__check label {
+  font-size: var(--t-small);
+  line-height: 1.5;
+}
+
+/* Sits under a field to explain a rule before it is broken, not after. */
+.form__hint {
+  display: block;
+  margin-top: var(--s2);
+  color: var(--slate);
+  font-size: var(--t-small);
+}
+
+.form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s5);
+}
+
+/* The secondary way out of a form — cancel, or go somewhere else instead.
+ * A link rather than a second button, so the primary action stays singular. */
+.alt {
+  font-size: var(--t-small);
+  color: var(--slate);
+}
+
+.alt:hover {
+  color: var(--ink);
+}
+
+/* Rows separated by a rule rather than boxed in cards: a ledger, not a deck.
+ * Used by the file lists, the feed, the comment thread and the consoles. */
+.ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ledger > li {
+  padding-block: var(--s4);
+  border-top: 1px solid var(--wash);
+}
+
+.ledger > li:last-child {
+  border-bottom: 1px solid var(--wash);
+}
+
+/* A count or status line above a ledger. */
+.section-label {
+  display: block;
+  padding-block: var(--s5) var(--s2);
+}
+
+.skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip:focus {
+  left: var(--s4);
+  top: var(--s4);
+  z-index: 10;
+  padding: var(--s2) var(--s4);
+  background: var(--signal);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
