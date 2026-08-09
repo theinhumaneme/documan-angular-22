@@ -29,8 +29,8 @@
         <li class="row">
           <div class="row__who queue__item">
             <p class="data queue__score">
-              {{ scoreOf(post) > 0 ? '+' : '' }}{{ scoreOf(post) }} ·
-              {{ authorName(post.authorId) }} · {{ formatDate(post.dateCreated) }}
+              {{ scoreOf(post) > 0 ? '+' : '' }}{{ scoreOf(post) }} · {{ authorName(post) }} ·
+              {{ formatDate(post.dateCreated) }}
               @if (post.commentsClosed) {
                 · comments closed
               }
@@ -47,7 +47,6 @@
                 pButton
                 severity="secondary"
                 size="small"
-                [outlined]="true"
                 type="button"
                 (click)="toggleComments(post)"
               >
@@ -55,34 +54,15 @@
               </button>
             </div>
             <div class="row__danger">
-              @if (confirming() === 'post-' + post.id) {
-                <span class="confirm">
-                  <span class="confirm__text">Delete this post and its comments?</span>
-                  <button
-                    pButton
-                    severity="danger"
-                    size="small"
-                    type="button"
-                    (click)="deletePost(post)"
-                  >
-                    Delete
-                  </button>
-                  <button type="button" class="confirm__cancel" (click)="confirming.set(null)">
-                    Keep
-                  </button>
-                </span>
-              } @else {
-                <button
-                  pButton
-                  severity="danger"
-                  size="small"
-                  [outlined]="true"
-                  type="button"
-                  (click)="confirming.set('post-' + post.id)"
-                >
-                  Delete post
-                </button>
-              }
+              <button
+                pButton
+                severity="danger"
+                size="small"
+                type="button"
+                (click)="confirming.set('post-' + post.id)"
+              >
+                Delete post
+              </button>
             </div>
           </div>
         </li>
@@ -103,7 +83,7 @@
           <div class="row__who queue__item">
             <p class="data queue__score">
               {{ scoreOf(comment) > 0 ? '+' : '' }}{{ scoreOf(comment) }} ·
-              {{ authorName(comment.authorId) }} · {{ formatDate(comment.dateCreated) }}
+              {{ authorName(comment) }} · {{ formatDate(comment.dateCreated) }}
             </p>
             <p class="queue__excerpt queue__excerpt--comment">{{ comment.content }}</p>
             <p class="data">
@@ -113,34 +93,15 @@
 
           <div class="row__controls">
             <div class="row__danger">
-              @if (confirming() === 'comment-' + comment.id) {
-                <span class="confirm">
-                  <span class="confirm__text">Delete this comment?</span>
-                  <button
-                    pButton
-                    severity="danger"
-                    size="small"
-                    type="button"
-                    (click)="deleteComment(comment)"
-                  >
-                    Delete
-                  </button>
-                  <button type="button" class="confirm__cancel" (click)="confirming.set(null)">
-                    Keep
-                  </button>
-                </span>
-              } @else {
-                <button
-                  pButton
-                  severity="danger"
-                  size="small"
-                  [outlined]="true"
-                  type="button"
-                  (click)="confirming.set('comment-' + comment.id)"
-                >
-                  Delete comment
-                </button>
-              }
+              <button
+                pButton
+                severity="danger"
+                size="small"
+                type="button"
+                (click)="confirming.set('comment-' + comment.id)"
+              >
+                Delete comment
+              </button>
             </div>
           </div>
         </li>
@@ -148,3 +109,12 @@
     </ul>
   }
 </section>
+
+<app-confirm-dialog
+  [open]="pendingDelete() !== null"
+  [title]="pendingDelete()?.title ?? ''"
+  [detail]="pendingDelete()?.detail ?? ''"
+  [confirmLabel]="pendingDelete()?.label ?? 'Delete'"
+  (confirmed)="confirmDelete()"
+  (dismissed)="confirming.set(null)"
+/>

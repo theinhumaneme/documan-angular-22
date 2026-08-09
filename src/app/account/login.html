@@ -3,66 +3,81 @@
     <span class="label head-band__eyebrow">Account</span>
     <h1 class="head-band__title">Log in</h1>
     <p class="head-band__standfirst">
-      Sign-in is a stand-in while the college Microsoft account is wired up. It does not check a
-      password, so do not type one you use anywhere else.
+      @if (stage() === 'credentials') {
+        Reading the library and the blog needs no account. Signing in is for writing — posting,
+        commenting and voting.
+      } @else {
+        This browser is new to us, so we emailed a code to {{ email() }}. Enter it to finish signing
+        in.
+      }
     </p>
   </div>
 </section>
 
 <section class="wrap">
-  <form class="form" (submit)="submit($event)">
-    @if (error()) {
-      <p-message severity="error" styleClass="form__field">{{ error() }}</p-message>
-    }
-
-    <label class="form__field">
-      <span class="label">Username</span>
-      <input
-        pInputText
-        name="username"
-        autocomplete="username"
-        autocapitalize="none"
-        [ngModel]="username()"
-        (ngModelChange)="username.set($event)"
-      />
-    </label>
-
-    <label class="form__field">
-      <span class="label">Password</span>
-      <input
-        pInputText
-        type="password"
-        name="password"
-        autocomplete="current-password"
-        [ngModel]="password()"
-        (ngModelChange)="password.set($event)"
-      />
-      <span class="form__hint">Any password is accepted while login is a stand-in.</span>
-    </label>
-
-    <div class="form__actions">
-      <button pButton severity="contrast" type="submit">Log in</button>
-      <a class="alt" routerLink="/register">Create an account</a>
-    </div>
-  </form>
-
-  <!-- Not part of the form: choosing an account fills the fields above rather
-       than signing in, so the reader sees the same flow everyone else gets. -->
-  <div class="examples">
-    <h2 class="label">Or fill the form with a preview account</h2>
-    <ul class="examples__list">
-      @for (example of examples(); track example.username) {
-        <li>
-          <button type="button" class="examples__pick" (click)="use(example.username)">
-            <span class="examples__name">{{ example.username }}</span>
-            <span class="data examples__role">{{ example.role }}</span>
-          </button>
-        </li>
+  @if (stage() === 'credentials') {
+    <form class="form" (submit)="submit($event)">
+      @if (error()) {
+        <p-message severity="error" styleClass="form__field">{{ error() }}</p-message>
       }
-    </ul>
-    <p class="form__hint">
-      <b>sana.qureshi</b> cannot write posts and <b>dev.patel</b> cannot comment either, so the
-      permission gates are visible from both sides.
-    </p>
-  </div>
+
+      <label class="form__field">
+        <span class="label">Email</span>
+        <input
+          pInputText
+          name="email"
+          type="email"
+          autocomplete="email"
+          autocapitalize="none"
+          [ngModel]="email()"
+          (ngModelChange)="email.set($event)"
+        />
+      </label>
+
+      <label class="form__field">
+        <span class="label">Password</span>
+        <input
+          pInputText
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+        />
+      </label>
+
+      <div class="form__actions">
+        <button pButton severity="contrast" type="submit" [disabled]="busy()">
+          {{ busy() ? 'Signing in…' : 'Log in' }}
+        </button>
+      </div>
+
+      <p class="form__hint">No account yet? <a routerLink="/register">Create one</a>.</p>
+    </form>
+  } @else {
+    <form class="form" (submit)="submitCode($event)">
+      @if (error()) {
+        <p-message severity="error" styleClass="form__field">{{ error() }}</p-message>
+      }
+
+      <label class="form__field">
+        <span class="label">Verification code</span>
+        <input
+          pInputText
+          name="code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          [ngModel]="code()"
+          (ngModelChange)="code.set($event)"
+        />
+        <span class="form__hint">Check your inbox, and the spam folder.</span>
+      </label>
+
+      <div class="form__actions">
+        <button pButton severity="contrast" type="submit" [disabled]="busy()">
+          {{ busy() ? 'Verifying…' : 'Finish signing in' }}
+        </button>
+      </div>
+    </form>
+  }
 </section>

@@ -6,22 +6,6 @@
  * not a different visual language.
  */
 
-.console__nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s4);
-  margin-top: var(--s4);
-  font-size: var(--t-small);
-}
-
-.console__nav a {
-  color: var(--wash);
-}
-
-.console__nav a:hover {
-  color: var(--paper);
-}
-
 :host ::ng-deep .console__error {
   margin-block: var(--s5) 0;
   max-width: 40rem;
@@ -95,10 +79,10 @@
   font-size: var(--t-small);
   padding: var(--s2) var(--s3);
   min-width: 9rem;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   border: 1px solid var(--wash);
-  border-radius: 2px;
+  border-radius: var(--radius);
 }
 
 .picker:hover {
@@ -126,25 +110,6 @@
   min-width: 9rem;
 }
 
-/* The native file input, kept native. A styled drop zone would be a lot of
- * markup to replace a control that already reports the chosen file name, works
- * from the keyboard, and opens the platform's own picker. */
-.file-input {
-  display: block;
-  width: 100%;
-  padding: var(--s3);
-  border: 1px dashed var(--slate);
-  border-radius: 2px;
-  font: inherit;
-  font-size: var(--t-small);
-  background: transparent;
-}
-
-.file-input:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
 /* --- The moderation queue -------------------------------------------- */
 
 /* The score line comes before the title here, unlike the blog feed. In a queue
@@ -160,7 +125,7 @@
 
 .queue__title {
   font-family: var(--font-display);
-  font-size: 1.125rem;
+  font-size: var(--t-subhead);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -181,35 +146,6 @@
 .queue__empty {
   color: var(--slate);
   padding-block: var(--s2) var(--s5);
-}
-
-/* Same in-place confirmation the blog uses, so a destructive action behaves
- * identically wherever it appears. */
-.confirm {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s3);
-  max-width: 18rem;
-}
-
-.confirm__text {
-  font-size: var(--t-small);
-}
-
-.confirm__cancel {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  font-size: var(--t-small);
-  color: var(--slate);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.confirm__cancel:hover {
-  color: var(--ink);
 }
 
 /* --- Library access ---------------------------------------------------
@@ -275,13 +211,13 @@
   padding: 0;
   font: inherit;
   font-size: var(--t-small);
-  color: #a4262c;
+  color: var(--alarm);
   text-decoration: underline;
   cursor: pointer;
 }
 
 .scopes__revoke:hover {
-  color: #7d1d21;
+  color: var(--alarm-deep);
 }
 
 .scopes__grant {

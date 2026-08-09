@@ -19,6 +19,7 @@ import {
 } from '../api';
 import { Catalog } from '../catalog';
 import { Accounts } from '../accounts';
+import { Community } from '../community';
 
 /**
  * One subject's shelf: everything filed under `/CSE/III/I/OS`.
@@ -37,6 +38,7 @@ import { Accounts } from '../accounts';
 export class SubjectPage {
   private readonly catalog = inject(Catalog);
   private readonly accounts = inject(Accounts);
+  private readonly community = inject(Community);
 
   readonly dept = input<string>();
   readonly yr = input<string>();
@@ -136,11 +138,11 @@ export class SubjectPage {
   protected readonly signedIn = this.accounts.signedIn;
 
   protected starred(file: FileItem): boolean {
-    return this.accounts.hasFavouritedFile(file.id);
+    return this.community.hasFavouritedFile(file.id);
   }
 
   protected toggleStar(file: FileItem): void {
-    this.accounts.toggleFavouriteFile(file);
+    void this.community.toggleFavouriteFile(file.id);
   }
 
   protected readonly loadingSubject = computed(

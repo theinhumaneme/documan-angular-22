@@ -25,7 +25,7 @@
     @for (user of users(); track user.id) {
       <li class="row">
         <div class="row__who">
-          <a class="row__username" [routerLink]="['/u', user.username]">{{ user.username }}</a>
+          <span class="row__username">{{ user.username }}</span>
           @if (isMe(user)) {
             <span class="label row__you">You</span>
           }
@@ -88,22 +88,11 @@
           </div>
 
           <div class="row__danger">
-            @if (confirming() === user.id) {
-              <span class="confirm">
-                <span class="confirm__text">Delete {{ user.username }} and their posts?</span>
-                <button pButton severity="danger" size="small" type="button" (click)="remove(user)">
-                  Delete
-                </button>
-                <button type="button" class="confirm__cancel" (click)="confirming.set(null)">
-                  Keep
-                </button>
-              </span>
-            } @else if (!isMe(user)) {
+            @if (!isMe(user)) {
               <button
                 pButton
                 severity="danger"
                 size="small"
-                [outlined]="true"
                 type="button"
                 (click)="confirming.set(user.id)"
               >
@@ -205,3 +194,12 @@
     }
   </ul>
 </section>
+
+<app-confirm-dialog
+  [open]="pendingDelete() !== null"
+  [title]="pendingDelete()?.title ?? ''"
+  [detail]="pendingDelete()?.detail ?? ''"
+  [confirmLabel]="pendingDelete()?.label ?? 'Delete'"
+  (confirmed)="confirmDelete()"
+  (dismissed)="confirming.set(null)"
+/>

@@ -10,13 +10,53 @@
       content="Every subject in Documan has an address. Pick a department, year and semester to reach its files."
     />
     <meta name="theme-color" content="#10243E" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+
+    <!--
+      Icons, carried over from the Flask application unchanged — same files,
+      byte for byte, so the tab looks the same as it always has. They were
+      generated in Rock Salt, which is the wordmark's typeface.
+
+      The paths are absolute because `public/` is served at the root and because
+      site.webmanifest names its icons that way; a relative href would resolve
+      against whatever route the reader happened to load first.
+    -->
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Rajdhani:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Rajdhani:wght@500;600;700&family=Rock+Salt&display=swap"
       rel="stylesheet"
     />
+
+    <!--
+      Google Analytics (gtag.js).
+
+      Here rather than in the application because it has to run before Angular
+      does, and because a script that measures the page should not be something
+      the page can fail to start.
+
+      This is what the privacy policy already describes: it tells readers that
+      Google Analytics may be used and points them at the opt-out add-on. Until
+      now that clause described something that was not happening.
+
+      Note that `config` reports one page view, at load. Angular routes in the
+      browser without reloading, so every screen after the first is invisible to
+      Analytics unless the router is wired to send them — see app.ts.
+    -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-B3GMST51D8"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-B3GMST51D8');
+    </script>
   </head>
   <body>
     <app-root></app-root>

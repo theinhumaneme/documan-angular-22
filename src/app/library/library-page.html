@@ -106,7 +106,7 @@
         <button
           pButton
           type="button"
-          class="p-button-sm p-button-text"
+          class="p-button-sm"
           [disabled]="busy()"
           (click)="openEditSubject()"
         >
@@ -271,9 +271,7 @@
               placeholder="New folder"
               aria-label="New folder name"
             />
-            <button pButton type="submit" class="p-button-text p-button-sm" [disabled]="busy()">
-              Add
-            </button>
+            <button pButton type="submit" class="p-button-sm" [disabled]="busy()">Add</button>
           </form>
         }
       </aside>
@@ -453,13 +451,11 @@
 
 <!-- One dialog for all three deletes: only the words differ, and only one can
      be pending, because the intent that opens it is a single value. -->
-@if (pendingDelete(); as pending) {
-  <app-confirm-dialog
-    [open]="true"
-    [title]="pending.title"
-    [detail]="pending.detail"
-    [confirmLabel]="pending.label"
-    (confirmed)="confirmDelete()"
-    (dismissed)="cancel()"
-  />
-}
+<app-confirm-dialog
+  [open]="pendingDelete() !== null"
+  [title]="pendingDelete()?.title ?? ''"
+  [detail]="pendingDelete()?.detail ?? ''"
+  [confirmLabel]="pendingDelete()?.label ?? 'Delete'"
+  (confirmed)="confirmDelete()"
+  (dismissed)="cancel()"
+/>

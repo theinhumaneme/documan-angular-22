@@ -1,7 +1,20 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { Account, FileItem, ROLE_RANK, RoleName } from './api';
-import { Catalog } from './catalog';
-import { persisted } from './local';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { HttpClient, httpResource } from '@angular/common/http';
+import { Observable, filter, firstValueFrom } from 'rxjs';
+import {
+  API,
+  Account,
+  EMPTY_PAGE,
+  MAX_PAGE_SIZE,
+  Page,
+  ROLE_RANK,
+  RoleName,
+  UserResponse,
+  toAccount,
+} from './api';
+import { Auth } from './auth';
+import { problemText } from './library/library-api';
 
 /**
  * Accounts and who is signed in.
@@ -11,103 +24,141 @@ import { persisted } from './local';
  * do, and the session says which of them is reading. Splitting them would mean
  * both halves knowing how a permission is stored.
  *
- * This is the one module Azure Entra replaces. Everything else in the app asks
- * `signedIn()`, `user()`, `canPost()` or `isAdmin()` and never learns where the
- * answer came from — so the switch is: `signIn` becomes an MSAL redirect,
- * `user` derives from the token's claims, and the directory below becomes
- * `GET /user`. No screen changes.
+ * **The session half now comes from the server.** Clerk says whether someone is
+ * signed in; `/user/me` says who they are here — their row, their role, and
+ * what they may post. Both are needed and neither substitutes for the other: a
+ * token proves the university knows you, not that this application does, and
+ * the role that gates the interface is a column in Postgres rather than a claim.
+ * Signing in is Clerk's, and `user` is the response to `/user/me`, which
+ * provisions the row on its first call. Every screen still asks `signedIn()`,
+ * `user()`, `canPost()` or `isAdmin()` and none of them learned anything.
  *
- * Until then sign-in is deliberately a stand-in and says so on the form. Any
- * seeded username with any non-empty password is accepted, because the
- * alternative — checking a password against a stored one — would teach the
- * habit of typing a real password into a page that keeps it in plain text in
- * the browser. Nothing here is a security boundary; the role checks shape the
- * interface, they do not protect anything.
+ * Identity only. Creating an account and editing your own name or email are
+ * Clerk's job, so there are no screens for them and nothing here to write them
+ * with. Starred files are the server's, read through `Community`, not held here.
+ *
+ * **The directory half comes from the server too.** `all` reads `/user/all`,
+ * and `setRole`, `setPermissions` and `remove` write through the role,
+ * permission and delete endpoints. Nothing is held in the browser any more: the
+ * seeded list of six is gone, and with it the console that edited accounts the
+ * server had never heard of.
+ *
+ * Reads are `httpResource`, writes are promises that re-read afterwards — the
+ * same split `Community` uses, for the same reason. Nothing is optimistic,
+ * because the server decides whether a promotion is allowed and a row edited
+ * here before it agreed is a second opinion that can only drift.
  */
-
-/** What registration collects. The rest of an account is derived or granted. */
-export interface Registration {
-  username: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  departmentId: number | null;
-  yearId: number | null;
-  semesterId: number | null;
-  acceptedTerms: boolean;
-}
-
-/** What an account holder may change about themselves. */
-export type AccountEdit = Pick<Account, 'firstName' | 'lastName' | 'email'> & {
-  departmentId: number | null;
-  yearId: number | null;
-  semesterId: number | null;
-};
 
 /** Granted by a moderator or admin, never by the holder. */
 export type Permissions = Pick<Account, 'canPost' | 'canComment' | 'verified'>;
 
-const DIRECTORY_KEY = 'documan.accounts';
-const SESSION_KEY = 'documan.session';
-
-/**
- * The seeded directory. One account per role and per permission state, so that
- * every gate in the app can be seen from both sides without editing code: an
- * admin, a moderator, a maintainer, a regular who may write, and a regular who
- * may neither write nor comment.
- *
- * `theinhumaneme` matches the seed row in documan-java21's SQL/user.sql.
- */
-const SEED: Account[] = [
-  account(1, 'theinhumaneme', 'Kalyan', 'Mudumby', 'admin', { canPost: true, canComment: true }),
-  account(2, 'meera.nair', 'Meera', 'Nair', 'moderator', { canPost: true, canComment: true }),
-  account(3, 'arjun.rao', 'Arjun', 'Rao', 'regular', { canPost: true, canComment: true }),
-  account(4, 'sana.qureshi', 'Sana', 'Qureshi', 'regular', { canPost: false, canComment: true }),
-  account(5, 'dev.patel', 'Dev', 'Patel', 'regular', { canPost: false, canComment: false }),
-  account(6, 'priya.iyer', 'Priya', 'Iyer', 'maintainer', { canPost: true, canComment: true }),
-];
-
-function account(
-  id: number,
-  username: string,
-  firstName: string,
-  lastName: string,
-  role: RoleName,
-  grants: { canPost: boolean; canComment: boolean },
-): Account {
-  return {
-    id,
-    username,
-    firstName,
-    lastName,
-    email: `${username}@documan.dev`,
-    role,
-    department: null,
-    year: null,
-    semester: null,
-    canPost: grants.canPost,
-    canComment: grants.canComment,
-    verified: true,
-    acceptedTerms: true,
-    dateCreated: '2026-01-04T09:00:00Z',
-    favouriteFiles: [],
-  };
-}
+// There is no session key and no seeded directory any more. Which account is
+// reading is Clerk's to remember, and which accounts exist is the server's.
 
 @Injectable({ providedIn: 'root' })
 export class Accounts {
-  private readonly catalog = inject(Catalog);
+  private readonly auth = inject(Auth);
+  private readonly http = inject(HttpClient);
 
-  private readonly directory = persisted<Account[]>(DIRECTORY_KEY, SEED);
-  private readonly currentId = persisted<number | null>(SESSION_KEY, null);
+  /**
+   * The directory, for the user-management console.
+   *
+   * Read only when a moderator is looking, because that is the only screen that
+   * asks and the endpoint is not something an anonymous reader should pull.
+   * One page of up to a hundred — the ceiling the rest of the app uses; paging
+   * controls belong here the day a college outgrows it.
+   */
+  private readonly directory = httpResource<Page<UserResponse>>(
+    () =>
+      this.isModerator() ? { url: `${API}/user/all`, params: { size: MAX_PAGE_SIZE } } : undefined,
+    { defaultValue: EMPTY_PAGE },
+  );
 
-  /** Every account, for the user-management console. */
-  readonly all = this.directory.asReadonly();
+  readonly all = computed(() => this.directory.value().content.map(toAccount));
 
-  /** The signed-in account, or null. The single source of identity. */
-  readonly user = computed(() => this.directory().find((a) => a.id === this.currentId()) ?? null);
+  /**
+   * The roles the server knows, by name. `setRole` needs the id behind a name,
+   * and hardcoding it here is what made `maintainer` outrank `admin` on the
+   * server — ids are seed order, not authority.
+   */
+  private readonly roleRows = httpResource<{ id: number; name: string }[]>(
+    () => (this.isModerator() ? { url: `${API}/role/all` } : undefined),
+    { defaultValue: [] },
+  );
+
+  /**
+   * Who is reading, as the server knows them.
+   *
+   * Requested only once Clerk says someone is signed in, because the endpoint
+   * is a 401 otherwise and asking anyway would put a failed request in the
+   * console on every visit by a reader who never signs in — which is most of
+   * them, since the library and the blog are open.
+   *
+   * The first call is also what creates the row: the server provisions from the
+   * token's claims when it has never seen that person before.
+   */
+  private readonly me = httpResource<UserResponse>(() =>
+    this.auth.signedIn() ? { url: `${API}/user/me` } : undefined,
+  );
+
+  /**
+   * The signed-in account, or null. The single source of identity.
+   *
+   * Null while `/user/me` is still in flight, so a screen renders as it does for
+   * a signed-out reader for the moment that takes rather than flickering through
+   * a half-built one. `signedIn` is deliberately the same shape: it is false
+   * until the server has answered, so no control is offered before the
+   * permissions behind it are known.
+   */
+  readonly user = computed(() => {
+    const response = this.me.value();
+    return response === undefined ? null : toAccount(response);
+  });
 
   readonly signedIn = computed(() => this.user() !== null);
+
+  /**
+   * Resolves once the identity question has an answer, rather than a default.
+   *
+   * Route guards need this. `signedIn()` is derived from `/user/me`, which is a
+   * request — so for the first moment of any page load it is false because
+   * nothing has come back yet, not because the reader is signed out. A guard
+   * reading it synchronously on a direct navigation therefore threw signed-in
+   * readers at the login page, and every guarded route was unreachable by URL,
+   * bookmark or refresh. The header filled in a moment later, which made the
+   * result look like a rendering glitch rather than the guard being wrong.
+   *
+   * Two ways to be settled: Clerk says nobody is signed in, so there is nothing
+   * to ask; or the request has finished, whatever it returned.
+   */
+  async settled(): Promise<void> {
+    if (!this.auth.signedIn()) return;
+    if (this.answered()) return;
+    await firstValueFrom(this.answered$.pipe(filter(Boolean)));
+  }
+
+  /**
+   * Has `/user/me` produced an outcome — a body or an error?
+   *
+   * Deliberately not `!isLoading()`. A resource that has not started yet is also
+   * not loading, so waiting on that flag can return the instant the guard asks,
+   * before the request exists, and the guard is wrong again in a way that only
+   * shows up under timing. A value or an error is unambiguous.
+   */
+  private readonly answered = computed(
+    () => this.me.value() !== undefined || this.me.error() !== undefined,
+  );
+
+  /** Created here because `toObservable` needs an injection context. */
+  private readonly answered$ = toObservable(this.answered);
+
+  /**
+   * Signed in with Clerk but not yet answered for by the server — the window in
+   * which a token exists and the row behind it is still being fetched or made.
+   * The header reads this so it can say something rather than appearing to have
+   * signed the reader out.
+   */
+  readonly loading = computed(() => this.auth.signedIn() && this.me.isLoading());
 
   /**
    * Permissions, as the interface asks them. Each is false when nobody is
@@ -122,105 +173,81 @@ export class Accounts {
   readonly isModerator = computed(() => this.atLeast('moderator'));
   readonly isAdmin = computed(() => this.atLeast('admin'));
 
-  /** Usernames offered on the sign-in form while login is a stand-in. */
-  readonly examples = computed(() =>
-    this.directory().map((a) => ({ username: a.username, role: a.role })),
-  );
-
   private atLeast(role: RoleName): boolean {
     const current = this.user();
     return current !== null && ROLE_RANK[current.role] >= ROLE_RANK[role];
   }
 
-  /** Look an account up by id — how a post or comment names its author. */
+  /**
+   * Look an account up by id.
+   *
+   * Only ever answers from the console's directory, which is loaded for a
+   * moderator and empty for everyone else. A screen that needs an author's name
+   * should read `authorUsername` off the post or comment, which the server sends
+   * precisely so that naming an author does not require the directory.
+   */
   byId(id: number): Account | undefined {
-    return this.directory().find((a) => a.id === id);
+    return this.all().find((a) => a.id === id);
   }
 
   byUsername(username: string): Account | undefined {
     const wanted = username.toLowerCase();
-    return this.directory().find((a) => a.username.toLowerCase() === wanted);
+    return this.all().find((a) => a.username.toLowerCase() === wanted);
+  }
+
+  /** Re-read the directory after a change. */
+  reload(): void {
+    this.directory.reload();
   }
 
   /**
-   * Sign in. Returns null on success, or a message to show on the form.
-   *
-   * Callers get a message rather than an exception because every failure here
-   * is something the reader can act on, and belongs next to the field.
+   * Signing out is here because every screen already holds `Accounts`, and
+   * because ending a session is a fact about identity rather than about
+   * credentials. Signing *in* is not: the login and registration screens take
+   * `Auth` directly, so that passwords and verification codes have exactly one
+   * module they can be seen from.
    */
-  signIn(username: string, password: string): string | null {
-    if (!username.trim()) return 'Enter your username.';
-    if (!password) return 'Enter your password.';
-    const found = this.byUsername(username.trim());
-    if (!found) return `No account called ${username.trim()}.`;
-    this.currentId.set(found.id);
-    return null;
+  signOut(): Promise<void> {
+    return this.auth.signOut();
   }
 
-  signOut(): void {
-    this.currentId.set(null);
-  }
+  /* --- Writes -----------------------------------------------------------
+   *
+   * Each returns null on success or a message to show, the shape the console
+   * already expected, so the screens did not have to learn that these now cross
+   * the network. Each re-reads the directory rather than patching it in place:
+   * the server owns these rows, and a list edited locally is a second opinion
+   * about them that can only drift.
+   */
 
-  /** Register and sign in. Returns null on success, or a message. */
-  register(draft: Registration): string | null {
-    const username = draft.username.trim();
-    if (!username) return 'Choose a username.';
-    if (!/^[a-z0-9._-]{3,}$/i.test(username)) {
-      return 'Usernames are at least three characters, letters, numbers, dots, dashes or underscores.';
-    }
-    if (this.byUsername(username)) return `${username} is taken.`;
-    if (!draft.email.trim()) return 'Enter your email address.';
-    if (this.directory().some((a) => a.email.toLowerCase() === draft.email.trim().toLowerCase())) {
-      return 'That email address already has an account.';
-    }
-    if (!draft.acceptedTerms) return 'Accept the terms to create an account.';
-
-    const created: Account = {
-      id: Math.max(0, ...this.directory().map((a) => a.id)) + 1,
-      username,
-      firstName: draft.firstName.trim(),
-      lastName: draft.lastName.trim(),
-      email: draft.email.trim(),
-      role: 'regular',
-      ...this.address(draft),
-      // A new account reads and comments; writing posts is granted by a
-      // moderator, which is how the Flask app worked.
-      canPost: false,
-      canComment: true,
-      verified: false,
-      acceptedTerms: true,
-      dateCreated: new Date().toISOString(),
-      favouriteFiles: [],
-    };
-    this.directory.update((list) => [...list, created]);
-    this.currentId.set(created.id);
-    return null;
-  }
-
-  /** Edit the signed-in account. Returns null on success, or a message. */
-  updateSelf(edit: AccountEdit): string | null {
-    const current = this.user();
-    if (!current) return 'Sign in to change your account.';
-    if (!edit.email.trim()) return 'Enter your email address.';
-    if (
-      this.directory().some(
-        (a) => a.id !== current.id && a.email.toLowerCase() === edit.email.trim().toLowerCase(),
-      )
-    ) {
-      return 'Another account already uses that email address.';
-    }
-    this.patch(current.id, {
-      firstName: edit.firstName.trim(),
-      lastName: edit.lastName.trim(),
-      email: edit.email.trim(),
-      ...this.address(edit),
-    });
-    return null;
+  /**
+   * File yourself against a department, year and semester, and accept the terms.
+   *
+   * Sent once registration has produced a session, because the server takes the
+   * reader from the token rather than from the request. The row is created by
+   * the same call — `/user/me/profile` provisions before it updates — so this
+   * works as the very first thing a new account ever does.
+   */
+  async completeProfile(profile: {
+    departmentId: number;
+    yearId: number;
+    semesterId: number;
+    acceptedTermsOfService: boolean;
+  }): Promise<string | null> {
+    const failure = await this.write(
+      this.http.put<UserResponse>(`${API}/user/me/profile`, profile),
+      'Could not save your details.',
+    );
+    this.me.reload();
+    return failure;
   }
 
   /** Grant or withdraw what an account may do. Moderators and admins only. */
-  setPermissions(id: number, grants: Partial<Permissions>): void {
-    this.patch(id, grants);
+  async setPermissions(id: number, grants: Partial<Permissions>): Promise<string | null> {
+    return this.write(
+      this.http.put<UserResponse>(`${API}/user/permissions`, grants, { params: { userId: id } }),
+      'Could not change that permission.',
+    );
   }
 
   /**
@@ -229,65 +256,50 @@ export class Accounts {
    * An admin cannot demote themselves: the console is the only way back, and
    * a directory that can be left without an admin cannot be repaired from
    * inside the app.
+   *
+   * The server has two endpoints rather than one because it refuses a change
+   * that does not move in the direction claimed — so which one to call is
+   * decided here, from the ranks, and a request that would be a sideways move
+   * is not sent at all.
    */
-  setRole(id: number, role: RoleName): string | null {
+  async setRole(id: number, role: RoleName): Promise<string | null> {
+    const target = this.all().find((a) => a.id === id);
+    if (!target) return 'That account is no longer listed.';
     if (id === this.user()?.id && ROLE_RANK[role] < ROLE_RANK[this.user()!.role]) {
       return 'You cannot reduce your own role. Ask another admin.';
     }
-    this.patch(id, { role });
-    return null;
+    if (ROLE_RANK[role] === ROLE_RANK[target.role]) return null;
+
+    const roleId = this.roleRows.value().find((r) => r.name.toLowerCase() === role)?.id;
+    if (roleId === undefined) return `The server does not have a '${role}' role.`;
+
+    const direction = ROLE_RANK[role] > ROLE_RANK[target.role] ? 'promote' : 'demote';
+    return this.write(
+      this.http.put<UserResponse>(
+        `${API}/role/${direction}`,
+        {},
+        { params: { userId: id, roleId } },
+      ),
+      'Could not change that role.',
+    );
   }
 
-  /** Remove an account. Signs it out first if it is the one reading. */
-  remove(id: number): string | null {
+  /** Remove an account. */
+  async remove(id: number): Promise<string | null> {
     if (id === this.user()?.id) return 'You cannot delete the account you are signed in as.';
-    this.directory.update((list) => list.filter((a) => a.id !== id));
-    return null;
+    return this.write(
+      this.http.delete<void>(`${API}/user`, { params: { userId: id } }),
+      'Could not delete that account.',
+    );
   }
 
-  /**
-   * Star or unstar a file. Favourites belong to the reader, so the account is
-   * not a parameter — the same rule the rest of the app follows.
-   *
-   * The whole file is kept rather than its id, because nothing can turn an id
-   * back into a name and a size: see `Account.favouriteFiles`.
-   */
-  toggleFavouriteFile(file: FileItem): void {
-    const current = this.user();
-    if (!current) return;
-    const starred = current.favouriteFiles.some((f) => f.id === file.id);
-    this.patch(current.id, {
-      favouriteFiles: starred
-        ? current.favouriteFiles.filter((f) => f.id !== file.id)
-        : [file, ...current.favouriteFiles],
-    });
-  }
-
-  hasFavouritedFile(fileId: number): boolean {
-    return this.user()?.favouriteFiles.some((f) => f.id === fileId) === true;
-  }
-
-  private patch(id: number, changes: Partial<Account>): void {
-    this.directory.update((list) => list.map((a) => (a.id === id ? { ...a, ...changes } : a)));
-  }
-
-  /**
-   * Resolve the three catalogue ids an account is filed under. Stored as the
-   * full objects rather than ids so a profile can name a department without
-   * waiting on the catalogue to load.
-   */
-  private address(draft: {
-    departmentId: number | null;
-    yearId: number | null;
-    semesterId: number | null;
-  }): Pick<Account, 'department' | 'year' | 'semester'> {
-    const department = this.catalog.departments().find((d) => d.id === draft.departmentId);
-    const year = this.catalog.years().find((y) => y.id === draft.yearId);
-    const semester = this.catalog.semesters().find((s) => s.id === draft.semesterId);
-    return {
-      department: department ? { id: department.id, name: department.name } : null,
-      year: year ? { id: year.id, value: year.code } : null,
-      semester: semester ? { id: semester.id, name: semester.code } : null,
-    };
+  private async write(request: Observable<unknown>, fallback: string): Promise<string | null> {
+    try {
+      await firstValueFrom(request);
+      this.directory.reload();
+      return null;
+    } catch (e) {
+      return problemText(e, fallback);
+    }
   }
 }

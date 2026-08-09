@@ -41,8 +41,7 @@
         </div>
       } @else {
         <div class="account">
-          <a class="nav__link" routerLink="/login">Log in</a>
-          <a pButton severity="contrast" routerLink="/register">Register</a>
+          <a pButton severity="contrast" routerLink="/login">Log in</a>
         </div>
       }
     </div>
@@ -62,7 +61,10 @@
       <a routerLink="/terms">Privacy and terms</a>
     </nav>
     <div class="footer__notes">
-      <p class="data">© {{ year }} Documan</p>
+      <!-- The sign-off, as the Flask app closed its pages. Not a link: the
+           masthead wordmark already goes home, and so does "Library" opposite. -->
+      <p class="footer__wordmark">Documan</p>
+      <p class="data">© {{ copyright }}</p>
       <p class="data">Every subject has an address. Share the link, not the file.</p>
     </div>
   </div>

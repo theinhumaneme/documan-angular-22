@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { bySlug, departmentCode } from './catalog';
-import { FileItem, ROLE_RANK, extensionOf, formatSize, groupFiles, scoreOf } from './api';
+import {
+  FileItem,
+  ROLE_RANK,
+  SearchCriteria,
+  extensionOf,
+  formatSize,
+  groupFiles,
+  parseKind,
+  parsePage,
+  parseSort,
+  scoreOf,
+  searchRequestParams,
+  sortItems,
+} from './api';
 
 describe('departmentCode', () => {
   it('uses the code students actually say, not the initials', () => {
@@ -139,6 +152,142 @@ describe('ROLE_RANK', () => {
     expect(canUpload('maintainer')).toBe(true);
     expect(canUpload('moderator')).toBe(true);
     expect(canUpload('admin')).toBe(true);
+  });
+});
+
+describe('sortItems', () => {
+  /** Only the three fields the ordering reads. */
+  const item = (id: number, day: string, up: number, down = 0) => ({
+    id,
+    dateCreated: `2026-03-${day}T09:00:00Z`,
+    upvoteCount: up,
+    downvoteCount: down,
+  });
+
+  const ids = <T extends { id: number }>(items: T[]) => items.map((i) => i.id);
+
+  it('puts the newest first when ordering by recent', () => {
+    const items = [item(1, '02', 0), item(2, '09', 0), item(3, '05', 0)];
+    expect(ids(sortItems(items, 'recent'))).toEqual([2, 3, 1]);
+  });
+
+  it('ranks by net score, not raw upvotes, so the order matches the number shown', () => {
+    // 12 upvotes and 11 down is +1: below a quiet +3, however loud the thread.
+    const items = [item(1, '01', 12, 11), item(2, '01', 3, 0), item(3, '01', 0, 4)];
+    expect(ids(sortItems(items, 'top'))).toEqual([2, 1, 3]);
+  });
+
+  it('breaks a tie on score with the newer item', () => {
+    const items = [item(1, '02', 5), item(2, '08', 5), item(3, '04', 5)];
+    expect(ids(sortItems(items, 'top'))).toEqual([2, 3, 1]);
+  });
+
+  it("leaves the caller's list alone", () => {
+    const items = [item(1, '02', 0), item(2, '09', 0)];
+    sortItems(items, 'recent');
+    expect(ids(items)).toEqual([1, 2]);
+  });
+
+  it('copes with nothing to sort', () => {
+    expect(sortItems([], 'top')).toEqual([]);
+  });
+});
+
+describe('search criteria', () => {
+  const criteria = (over: Partial<SearchCriteria> = {}): SearchCriteria => ({
+    q: 'deadlocks',
+    type: null,
+    kind: 'any',
+    sort: 'relevance',
+    page: 1,
+    ...over,
+  });
+
+  describe('parsePage', () => {
+    it('reads a page number', () => {
+      expect(parsePage('3')).toBe(3);
+    });
+
+    it('falls back to the first page rather than producing a negative offset', () => {
+      // '0' and '-2' would each page backwards off the front of the results.
+      for (const bad of [undefined, '', '0', '-2', 'two', '1.5', 'NaN']) {
+        expect(parsePage(bad)).toBe(1);
+      }
+    });
+  });
+
+  describe('parseSort', () => {
+    it('reads the four orders', () => {
+      expect(parseSort('newest')).toBe('newest');
+      expect(parseSort('largest')).toBe('largest');
+      expect(parseSort('starred')).toBe('starred');
+      expect(parseSort('relevance')).toBe('relevance');
+    });
+
+    it('falls back to relevance for anything it does not know', () => {
+      expect(parseSort(undefined)).toBe('relevance');
+      expect(parseSort('oldest')).toBe('relevance');
+    });
+  });
+
+  describe('parseKind', () => {
+    it('reads lab and theory, and treats anything else as either', () => {
+      expect(parseKind('lab')).toBe('lab');
+      expect(parseKind('theory')).toBe('theory');
+      expect(parseKind(undefined)).toBe('any');
+      expect(parseKind('practical')).toBe('any');
+    });
+  });
+
+  describe('searchRequestParams', () => {
+    it('maps each sort to the attribute the index is sorted on', () => {
+      expect(searchRequestParams(criteria({ sort: 'newest' }), 20)['sort']).toBe(
+        'dateCreated:desc',
+      );
+      expect(searchRequestParams(criteria({ sort: 'largest' }), 20)['sort']).toBe('size:desc');
+      expect(searchRequestParams(criteria({ sort: 'starred' }), 20)['sort']).toBe(
+        'favouriteCount:desc',
+      );
+    });
+
+    it('omits every default rather than spelling it out', () => {
+      // Relevance, page 1, no type and either kind are all "no opinion", and the
+      // server already means that when the parameter is absent.
+      const params = searchRequestParams(criteria(), 20);
+      expect(Object.keys(params).sort()).toEqual(['q', 'size']);
+    });
+
+    it('turns kind into the flag the API takes, and asks for neither when either will do', () => {
+      expect(searchRequestParams(criteria({ kind: 'lab' }), 20)['lab']).toBe(true);
+      expect(searchRequestParams(criteria({ kind: 'theory' }), 20)['theory']).toBe(true);
+      const either = searchRequestParams(criteria({ kind: 'any' }), 20);
+      expect('lab' in either).toBe(false);
+      expect('theory' in either).toBe(false);
+    });
+
+    it('counts pages from one for the reader and from zero on the wire', () => {
+      expect(searchRequestParams(criteria({ page: 3 }), 20)['page']).toBe(2);
+      expect('page' in searchRequestParams(criteria({ page: 1 }), 20)).toBe(false);
+    });
+
+    it('carries the address and the file type when they are set', () => {
+      const params = searchRequestParams(
+        criteria({ type: 'pdf', departmentId: 1, yearId: 3, semesterId: 2 }),
+        20,
+      );
+      expect(params).toMatchObject({
+        extension: 'pdf',
+        departmentId: 1,
+        yearId: 3,
+        semesterId: 2,
+      });
+    });
+
+    it('drops an empty query, so filters alone are a valid search', () => {
+      const params = searchRequestParams(criteria({ q: '  ', type: 'pdf' }), 20);
+      expect('q' in params).toBe(false);
+      expect(params['extension']).toBe('pdf');
+    });
   });
 });
 

@@ -17,11 +17,7 @@
       <h1 class="head-band__title">{{ post()!.title }}</h1>
       <p class="head-band__standfirst">{{ post()!.description }}</p>
       <p class="byline">
-        @if (author(); as who) {
-          <a class="byline__author" [routerLink]="['/u', who.username]">{{ who.username }}</a>
-        } @else {
-          <span class="byline__author">account removed</span>
-        }
+        <span class="byline__author">{{ post()!.authorUsername }}</span>
         <span class="data">{{ formatDate(post()!.dateCreated) }}</span>
         @if (post()!.dateModified !== post()!.dateCreated) {
           <span class="data">edited {{ formatDate(post()!.dateModified) }}</span>
@@ -54,7 +50,6 @@
           <button
             pButton
             [severity]="starred() ? 'contrast' : 'secondary'"
-            [outlined]="!starred()"
             type="button"
             [disabled]="!signedIn()"
             [attr.aria-pressed]="starred()"
@@ -64,35 +59,16 @@
           </button>
 
           @if (mayEdit()) {
-            <a
-              pButton
-              severity="secondary"
-              [outlined]="true"
-              [routerLink]="['/blog', post()!.id, 'edit']"
-              >Edit</a
-            >
-            <!-- Solid, like the library's row actions: this changes the state of
-                 the thread for everyone, so it does not read as a link. -->
+            <a pButton severity="secondary" [routerLink]="['/blog', post()!.id, 'edit']">Edit</a>
+            <!-- This changes the state of the thread for everyone, so it is set
+                 in ink rather than in the quieter secondary grey. -->
             <button pButton severity="contrast" type="button" (click)="toggleComments()">
               {{ post()!.commentsClosed ? 'Reopen comments' : 'Close comments' }}
             </button>
 
-            <!-- Confirms in place: the button becomes the question. -->
-            @if (confirming() === 'post') {
-              <span class="confirm">
-                <span class="confirm__text">Delete this post and its comments?</span>
-                <button pButton severity="danger" type="button" (click)="deletePost()">
-                  Delete post
-                </button>
-                <button type="button" class="confirm__cancel" (click)="confirming.set(null)">
-                  Keep it
-                </button>
-              </span>
-            } @else {
-              <button pButton severity="danger" type="button" (click)="confirming.set('post')">
-                Delete
-              </button>
-            }
+            <button pButton severity="danger" type="button" (click)="confirming.set('post')">
+              Delete
+            </button>
           }
         </div>
       </div>
@@ -100,9 +76,24 @@
   </section>
 
   <section class="wrap thread" id="comments">
-    <h2 class="label section-label">
-      {{ comments().length }} {{ comments().length === 1 ? 'comment' : 'comments' }}
-    </h2>
+    <div class="thread__top">
+      <h2 class="label section-label" id="thread-sort">
+        {{ comments().length }} {{ comments().length === 1 ? 'comment' : 'comments' }}
+      </h2>
+      <!-- Offered only once there is an order to change. -->
+      @if (comments().length > 1) {
+        <p-selectbutton
+          [options]="sortOptions"
+          optionLabel="label"
+          optionValue="value"
+          size="small"
+          [allowEmpty]="false"
+          [ngModel]="commentSort()"
+          (ngModelChange)="commentSort.set($event)"
+          ariaLabelledBy="thread-sort"
+        />
+      }
+    </div>
 
     @if (commentBlocked(); as reason) {
       <p class="thread__closed">
@@ -135,13 +126,7 @@
         @for (comment of comments(); track comment.id) {
           <li class="comment">
             <div class="comment__head">
-              @if (authorOf(comment); as who) {
-                <a class="comment__author" [routerLink]="['/u', who.username]">{{
-                  who.username
-                }}</a>
-              } @else {
-                <span class="comment__author">account removed</span>
-              }
+              <span class="comment__author">{{ comment.authorUsername }}</span>
               @if (isPostAuthor(comment)) {
                 <span class="label comment__badge">Author</span>
               }
@@ -187,25 +172,9 @@
                   </button>
                 }
                 @if (mayDeleteComment(comment)) {
-                  @if (confirming() === comment.id) {
-                    <span class="confirm">
-                      <span class="confirm__text">Delete this comment?</span>
-                      <button
-                        type="button"
-                        class="link-action link-action--danger"
-                        (click)="deleteComment(comment.id)"
-                      >
-                        Delete
-                      </button>
-                      <button type="button" class="confirm__cancel" (click)="confirming.set(null)">
-                        Keep it
-                      </button>
-                    </span>
-                  } @else {
-                    <button type="button" class="link-action" (click)="confirming.set(comment.id)">
-                      Delete
-                    </button>
-                  }
+                  <button type="button" class="link-action" (click)="confirming.set(comment.id)">
+                    Delete
+                  </button>
                 }
               </div>
             }
@@ -215,3 +184,14 @@
     }
   </section>
 }
+
+<!-- One dialog for the post and every comment: only one delete can be pending,
+     because `confirming` is a single value. -->
+<app-confirm-dialog
+  [open]="pendingDelete() !== null"
+  [title]="pendingDelete()?.title ?? ''"
+  [detail]="pendingDelete()?.detail ?? ''"
+  [confirmLabel]="pendingDelete()?.label ?? 'Delete'"
+  (confirmed)="confirmDelete()"
+  (dismissed)="confirming.set(null)"
+/>

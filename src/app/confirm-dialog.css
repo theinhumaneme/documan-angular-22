@@ -10,8 +10,8 @@
 .confirm-dialog {
   padding: 0;
   border: 0;
-  border-top: 3px solid #a4262c;
-  border-radius: 2px;
+  border-top: 3px solid var(--alarm);
+  border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink);
   max-width: min(30rem, calc(100vw - 2rem));
@@ -22,7 +22,7 @@
 /* Dim rather than blur: the list behind stays legible, so the file being
    deleted is still readable while the question is on screen. */
 .confirm-dialog::backdrop {
-  background: color-mix(in srgb, #10243e 55%, transparent);
+  background: color-mix(in srgb, var(--ink) 55%, transparent);
 }
 
 .confirm-dialog__panel {
@@ -31,7 +31,7 @@
 
 .confirm-dialog__title {
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--t-heading);
   font-weight: 600;
   line-height: 1.25;
 }
@@ -47,7 +47,7 @@
   margin-top: var(--s2);
   font-size: var(--t-small);
   font-weight: 600;
-  color: #a4262c;
+  color: var(--alarm);
 }
 
 .confirm-dialog__actions {
@@ -65,7 +65,7 @@
   font-size: var(--t-small);
   font-weight: 500;
   padding: var(--s2) var(--s4);
-  border-radius: 2px;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
@@ -82,14 +82,14 @@
 }
 
 .confirm-dialog__go {
-  background: #a4262c;
-  border: 1px solid #a4262c;
-  color: #ffffff;
+  background: var(--alarm);
+  border: 1px solid var(--alarm);
+  color: var(--on-ink);
 }
 
 .confirm-dialog__go:hover {
-  background: #7d1d21;
-  border-color: #7d1d21;
+  background: var(--alarm-deep);
+  border-color: var(--alarm-deep);
 }
 
 .confirm-dialog__cancel:focus-visible,

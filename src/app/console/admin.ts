@@ -8,6 +8,7 @@ import { problemText } from '../library/library-api';
 import { Community } from '../community';
 import { Catalog } from '../catalog';
 import { MaintainerScope, Scopes } from '../library/scopes';
+import { ConfirmDialog } from '../confirm-dialog';
 
 /**
  * The admin console: who exists and what each of them may do.
@@ -16,8 +17,8 @@ import { MaintainerScope, Scopes } from '../library/scopes';
  * one save button for twenty rows makes it impossible to tell which changes
  * are pending — and because each grant is a single fact, not part of a form.
  *
- * Deleting confirms in the row it will act on, for the same reason the blog
- * does: the row stays visible while the decision is made.
+ * Deleting an account is the exception to "no Save": it cannot be undone, so it
+ * asks first, through the same dialog the rest of the app deletes behind.
  *
  * Rows are a ledger rather than a table. Six columns of controls cannot be made
  * to work on a phone without rebuilding the table as cards at a breakpoint, and
@@ -25,7 +26,7 @@ import { MaintainerScope, Scopes } from '../library/scopes';
  */
 @Component({
   selector: 'app-admin',
-  imports: [RouterLink, ButtonDirective, Message],
+  imports: [RouterLink, ButtonDirective, Message, ConfirmDialog],
   templateUrl: './admin.html',
   styleUrl: './console.css',
 })
@@ -75,11 +76,8 @@ export class Admin {
     try {
       this.grants.set(await this.scopes.forUser(userId));
     } catch {
-      // The account directory is a browser stand-in, so an id here need not
-      // exist on the server. Say so rather than showing an empty list, which
-      // would read as "no grants".
       this.grants.set([]);
-      this.error.set('Could not read grants for that account. It may not exist on the server yet.');
+      this.error.set('Could not read grants for that account.');
     }
   }
 
@@ -156,6 +154,24 @@ export class Admin {
   protected readonly error = signal<string | null>(null);
   protected readonly confirming = signal<number | null>(null);
 
+  /** The pending delete, described for the dialog, or null when nothing is. */
+  protected readonly pendingDelete = computed(() => {
+    const id = this.confirming();
+    const user = id === null ? undefined : this.users().find((u) => u.id === id);
+    if (!user) return null;
+    return {
+      title: `Delete ${user.username}?`,
+      detail: `${user.firstName} ${user.lastName} and the posts they wrote will be removed. Comments they left on other people's posts stay, so the threads still read.`,
+      label: 'Delete account',
+    };
+  });
+
+  protected confirmDelete(): void {
+    const id = this.confirming();
+    const user = id === null ? undefined : this.users().find((u) => u.id === id);
+    if (user) void this.remove(user);
+  }
+
   /* Native controls hand back a DOM event; these two read it so the template
    * does not have to cast, and so the cast lives in one place. */
   protected asRole(event: Event): RoleName {
@@ -174,24 +190,28 @@ export class Admin {
     return this.community.commentsBy(user.id).length;
   }
 
-  protected setRole(user: Account, role: RoleName): void {
-    this.error.set(this.accounts.setRole(user.id, role));
+  /* Every control writes to the server and reports what came back. A failure
+   * used to be impossible — the directory was a signal in this browser — so
+   * these three said nothing when they did not work. */
+
+  protected async setRole(user: Account, role: RoleName): Promise<void> {
+    this.error.set(await this.accounts.setRole(user.id, role));
   }
 
-  protected setCanPost(user: Account, canPost: boolean): void {
-    this.accounts.setPermissions(user.id, { canPost });
+  protected async setCanPost(user: Account, canPost: boolean): Promise<void> {
+    this.error.set(await this.accounts.setPermissions(user.id, { canPost }));
   }
 
-  protected setCanComment(user: Account, canComment: boolean): void {
-    this.accounts.setPermissions(user.id, { canComment });
+  protected async setCanComment(user: Account, canComment: boolean): Promise<void> {
+    this.error.set(await this.accounts.setPermissions(user.id, { canComment }));
   }
 
-  protected setVerified(user: Account, verified: boolean): void {
-    this.accounts.setPermissions(user.id, { verified });
+  protected async setVerified(user: Account, verified: boolean): Promise<void> {
+    this.error.set(await this.accounts.setPermissions(user.id, { verified }));
   }
 
-  protected remove(user: Account): void {
-    this.error.set(this.accounts.remove(user.id));
+  protected async remove(user: Account): Promise<void> {
+    this.error.set(await this.accounts.remove(user.id));
     this.confirming.set(null);
   }
 

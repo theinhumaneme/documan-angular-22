@@ -43,8 +43,8 @@
   --p-button-contrast-background: var(--paper);
   --p-button-contrast-border-color: var(--paper);
   --p-button-contrast-color: var(--ink);
-  --p-button-contrast-hover-background: #ffffff;
-  --p-button-contrast-hover-border-color: #ffffff;
+  --p-button-contrast-hover-background: var(--card);
+  --p-button-contrast-hover-border-color: var(--card);
   --p-button-contrast-hover-color: var(--ink);
   --p-button-contrast-active-background: var(--wash);
   --p-button-contrast-active-border-color: var(--wash);
@@ -121,14 +121,14 @@
 :host ::ng-deep .row .p-togglebutton {
   min-width: 3.5rem;
   min-height: 2.75rem;
-  border-radius: 2px;
+  border-radius: var(--radius);
   /* PrimeNG draws a SelectButton as one joined segmented control, so it drops
      the left border on every button after the first to avoid doubling it on
      the seam. These are separated by a gap instead, so each is its own box and
      needs all four sides. */
   border-left-width: 1px;
   font-family: var(--font-display);
-  font-size: 1.125rem;
+  font-size: var(--t-subhead);
   font-weight: 600;
   letter-spacing: 0.12em;
 }
@@ -143,7 +143,9 @@
 
 .search {
   margin-top: var(--s6);
-  max-width: 34rem;
+  /* Wider than the 34rem it was: the row now carries a Filters button as well
+     as Search, and at the old measure the three controls crushed together. */
+  max-width: 42rem;
 }
 
 .search__label {
@@ -154,7 +156,76 @@
 
 .search__row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s2);
+}
+
+/* --- Filters ----------------------------------------------------------
+ *
+ * Drawn on the ink band, so the panel is a lift off it rather than a card on
+ * paper: a white sheet here would read as a different page pasted over the
+ * locator. */
+
+/* The count rides inside the button rather than beside it, so "Filters · 2" is
+   one object a reader can click, not a label with a badge floating next to it. */
+.filters__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  margin-left: var(--s2);
+  padding: 0 var(--s1);
+  font-family: var(--font-data);
+  font-size: var(--t-label);
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  padding: var(--s4);
+  max-width: 42rem;
+  background: var(--ink-lift);
+  border: 1px solid var(--ink-rule);
+  border-radius: var(--radius);
+}
+
+.filters__pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  /* Each control takes a share of the row and wraps rather than shrinking to
+     the width of its own placeholder. */
+  flex: 1 1 9rem;
+}
+
+.filters__pick .label {
+  color: var(--ink-quiet);
+}
+
+.filters__clear {
+  background: none;
+  border: 0;
+  padding: 0 0 var(--s2);
+  font: inherit;
+  font-size: var(--t-small);
+  color: var(--wash);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.filters__clear:hover {
+  color: var(--paper);
+}
+
+.filters__clear:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
 }
 
 :host ::ng-deep .search__field {
@@ -170,6 +241,11 @@
 
 .results {
   padding-top: var(--s6);
+}
+
+.results__count {
+  display: block;
+  margin-bottom: var(--s3);
 }
 
 .grid {

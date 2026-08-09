@@ -69,7 +69,7 @@
   padding: var(--s5) var(--s5) var(--s5) var(--s4);
   margin-block: var(--s4);
   border-left: 3px solid var(--accent);
-  background: var(--sheet, #f7f9fb);
+  background: var(--sheet);
 }
 
 .subject-form__title {
@@ -279,8 +279,7 @@
   overflow-wrap: anywhere;
 }
 
-.folder__count,
-.folder__hint {
+.folder__count {
   font-family: var(--font-data);
   font-size: var(--t-small);
   color: var(--slate);
@@ -306,10 +305,10 @@
   padding: var(--s2);
   min-width: 0;
   width: 100%;
-  background: #ffffff;
+  background: var(--card);
   color: var(--ink);
   border: 1px solid var(--wash);
-  border-radius: 2px;
+  border-radius: var(--radius);
 }
 
 .rename--grow {
@@ -335,7 +334,7 @@
 
 .files__where {
   font-family: var(--font-display);
-  font-size: 1.125rem;
+  font-size: var(--t-subhead);
   font-weight: 600;
 }
 
@@ -372,14 +371,14 @@
   margin-top: var(--s5);
   padding: var(--s5) var(--s4);
   border: 1px dashed var(--slate);
-  border-radius: 2px;
+  border-radius: var(--radius);
   cursor: pointer;
   text-align: center;
 }
 
 .uploader:hover {
   border-color: var(--ink);
-  background: var(--sheet, #f7f9fb);
+  background: var(--sheet);
 }
 
 /* Visually hidden rather than display:none, so the control keeps its place in
@@ -449,7 +448,7 @@
 }
 
 .file-row--picked {
-  background: var(--sheet, #f7f9fb);
+  background: var(--sheet);
 }
 
 .file-row input[type='checkbox'] {
@@ -463,7 +462,7 @@
 /* The extension, as a fixed-width chip so the names below it line up. */
 .file-row__kind {
   font-family: var(--font-data);
-  font-size: 0.6875rem;
+  font-size: var(--t-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--slate);
@@ -524,10 +523,10 @@
   font-size: var(--t-small);
   font-weight: 500;
   line-height: 1.5;
-  color: #ffffff;
+  color: var(--on-ink);
   background: var(--act);
   border: 1px solid var(--act);
-  border-radius: 2px;
+  border-radius: var(--radius);
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
@@ -556,12 +555,12 @@
 
 /* Changes something, reversibly. Ink, because it is the ordinary case. */
 .act--edit {
-  --act: #1f3b5e;
+  --act: var(--ink-lift);
 }
 
 /* Cannot be undone — the object leaves the bucket too. Same red as the blog. */
 .act--del {
-  --act: #a4262c;
+  --act: var(--alarm);
 }
 
 /* Every row action reads the same whether it is a link or a button, because
@@ -591,30 +590,6 @@
  *
  * Never the only signal — the word is "Yes" under a "Delete?" question, so the
  * meaning survives for a reader who cannot distinguish the colour. */
-.link-button--danger {
-  color: #a4262c;
-  font-weight: 600;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 2px;
-}
-
-.link-button--danger:hover {
-  color: #7d1d21;
-}
-
-/* Sits on the same line and the same baseline as the actions it replaces, so
-   asking the question does not reflow the row. */
-.row-confirm {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s3);
-}
-
-.row-confirm__text {
-  font-size: var(--t-small);
-  color: var(--ink);
-}
-
 .link-button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -664,6 +639,6 @@
 
 .detail__key {
   font-family: var(--font-data);
-  font-size: 0.75rem;
+  font-size: var(--t-micro);
   color: var(--slate);
 }

@@ -2,20 +2,23 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Textarea } from 'primeng/textarea';
+import { SelectButton } from 'primeng/selectbutton';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
-import { Comment, formatDate, scoreOf } from '../api';
+import { Comment, SORT_OPTIONS, SortOrder, formatDate, scoreOf, sortItems } from '../api';
 import { Accounts } from '../accounts';
 import { Community } from '../community';
+import { ConfirmDialog } from '../confirm-dialog';
 import { VoteControl } from './vote-control';
 
 /**
  * One post and its thread.
  *
- * Destructive actions confirm in place: pressing Delete turns that button into
- * a confirm-and-cancel pair rather than opening a dialog. Same protection, no
- * overlay to trap focus in and nothing to dismiss — and the row being deleted
- * stays visible while the reader decides, which a modal covers up.
+ * Deleting a post or a comment goes through `ConfirmDialog`, the same way the
+ * library's deletes do. Both destroy something a reader cannot get back, and a
+ * question that interrupts is the right weight for that — where an inline
+ * confirm is small enough to answer by reflex, in the row you were already
+ * clicking in.
  *
  * `confirming` and `editing` hold ids rather than booleans so that only one
  * comment can be in either state at a time. Two half-finished edits in one
@@ -23,7 +26,16 @@ import { VoteControl } from './vote-control';
  */
 @Component({
   selector: 'app-post-page',
-  imports: [RouterLink, FormsModule, Textarea, ButtonDirective, Message, VoteControl],
+  imports: [
+    RouterLink,
+    FormsModule,
+    Textarea,
+    SelectButton,
+    ButtonDirective,
+    Message,
+    VoteControl,
+    ConfirmDialog,
+  ],
   templateUrl: './post-page.html',
   styleUrl: './post-page.css',
 })
@@ -42,13 +54,25 @@ export class PostPage {
     Number.isInteger(this.id()) ? this.community.postById(this.id()) : undefined,
   );
 
-  protected readonly author = computed(() => {
-    const post = this.post();
-    return post ? this.accounts.byId(post.authorId) : undefined;
-  });
+  /* The author's name is denormalised onto the post and every comment, which is
+   * the only source that works for an ordinary reader. This used to look the id
+   * up in `accounts.byId`, and that reads the admin console's directory — loaded
+   * only for moderators. So every byline on this page rendered "account removed"
+   * for everybody else, on posts whose authors were present the whole time. */
+
+  /**
+   * Newest first by default, matching the feed.
+   *
+   * The thread used to read forwards, oldest first, which is the right shape
+   * for a conversation. It is the wrong shape for a correction thread that a
+   * reader returns to: the reply that matters is the one added since they last
+   * looked, and it was at the bottom. Most upvoted answers the other question.
+   */
+  protected readonly commentSort = signal<SortOrder>('recent');
+  protected readonly sortOptions = SORT_OPTIONS;
 
   protected readonly comments = computed(() =>
-    this.post() ? this.community.commentsOn(this.id()) : [],
+    this.post() ? sortItems(this.community.commentsOn(this.id()), this.commentSort()) : [],
   );
 
   protected readonly signedIn = this.accounts.signedIn;
@@ -82,6 +106,40 @@ export class PostPage {
   protected readonly confirming = signal<'post' | number | null>(null);
   protected readonly editing = signal<number | null>(null);
   protected readonly editDraft = signal('');
+
+  /**
+   * The pending delete, described for the dialog, or null when nothing is
+   * pending. One computed rather than two dialogs: the question differs only in
+   * what it names, and naming the thing that is about to go is the whole job.
+   */
+  protected readonly pendingDelete = computed(() => {
+    const pending = this.confirming();
+    if (pending === null) return null;
+    if (pending === 'post') {
+      return {
+        title: 'Delete this post?',
+        detail: `“${this.post()?.title ?? 'This post'}” and every comment on it will be removed.`,
+        label: 'Delete post',
+      };
+    }
+    const comment = this.comments().find((c) => c.id === pending);
+    if (!comment) return null;
+    return {
+      title: 'Delete this comment?',
+      detail: `The comment by ${comment.authorUsername} will be removed from this thread.`,
+      label: 'Delete comment',
+    };
+  });
+
+  /** Runs whichever delete the dialog is asking about. */
+  protected confirmDelete(): void {
+    const pending = this.confirming();
+    if (pending === 'post') {
+      void this.deletePost();
+    } else if (pending !== null) {
+      void this.deleteComment(pending);
+    }
+  }
 
   /* --- The post ------------------------------------------------------- */
 
@@ -142,10 +200,6 @@ export class PostPage {
   }
 
   /* --- Per-comment questions the template asks ------------------------ */
-
-  protected authorOf(comment: Comment) {
-    return this.accounts.byId(comment.authorId);
-  }
 
   /** Marks the post's own author in the thread, as the Flask app did. */
   protected isPostAuthor(comment: Comment): boolean {

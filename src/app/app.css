@@ -36,14 +36,16 @@
   width: 100%;
 }
 
+/* Rock Salt carries tall ascenders and a deep descender on the "g", so it sets
+   smaller than a geometric face at the same optical size and needs its line box
+   left alone rather than tightened. */
 .wordmark {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.375rem;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+  font-family: var(--font-brand);
+  font-size: 1rem;
+  letter-spacing: 0.01em;
   color: var(--paper);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .nav {
@@ -83,8 +85,8 @@
   --p-button-contrast-background: var(--paper);
   --p-button-contrast-border-color: var(--paper);
   --p-button-contrast-color: var(--ink);
-  --p-button-contrast-hover-background: #ffffff;
-  --p-button-contrast-hover-border-color: #ffffff;
+  --p-button-contrast-hover-background: var(--card);
+  --p-button-contrast-hover-border-color: var(--card);
   --p-button-contrast-hover-color: var(--ink);
   --p-button-contrast-active-background: var(--wash);
   --p-button-contrast-active-border-color: var(--wash);
@@ -177,4 +179,13 @@ main {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
+}
+
+/* Ink, not paper: the footer sits on the page rather than in the masthead band.
+   Larger than the masthead wordmark because nothing here competes with it. */
+.footer__wordmark {
+  font-family: var(--font-brand);
+  font-size: var(--t-heading);
+  color: var(--ink);
+  margin-bottom: var(--s1);
 }

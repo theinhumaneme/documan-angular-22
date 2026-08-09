@@ -1,11 +1,15 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { API, Comment, EMPTY_PAGE, MAX_PAGE_SIZE, Page, Post, Vote } from './api';
+import { API, Comment, EMPTY_PAGE, FileItem, MAX_PAGE_SIZE, Page, Post, Vote } from './api';
 import { Accounts } from './accounts';
 
 /**
- * The student blog: posts, comments, votes and favourites, over the API.
+ * The student blog — posts, comments and votes — and the reader's own starred
+ * lists, which include starred files as well as posts. Files are here rather
+ * than with the library because "what I have starred" is one question the
+ * server answers from `/user/favourites/*`, and splitting it by what was
+ * starred would mean two modules holding the same identity and refresh rules.
  *
  * Reads are `httpResource` so a screen re-renders when the data arrives; writes
  * are promises, because each is a command whose result the caller acts on. That
@@ -16,9 +20,14 @@ import { Accounts } from './accounts';
  * the vote tallies, and a count drawn before the server agreed with it is a
  * number that jumps when the reload lands.
  *
- * Identity is still a query parameter. `?userId=` is what these endpoints take
- * today; when Azure AD lands it becomes a bearer token and `me()` below is the
- * only place that has to change.
+ * Identity is sent twice, and that is a state to get out of rather than a
+ * design. Every request now carries the Clerk token, because the interceptor
+ * attaches it; but these endpoints still read `?userId=` from the query string,
+ * so what the server acts on is whatever `me()` puts there rather than who the
+ * token says is asking. The two agree — `me()` reads the row `/user/me`
+ * returned — but only because nothing is trying to make them disagree. The
+ * parameter goes when the controllers take the authenticated user instead, and
+ * `me()` goes with it.
  */
 
 /** What the post editor collects. */
@@ -93,6 +102,22 @@ export class Community {
     { defaultValue: EMPTY_PAGE },
   );
 
+  /**
+   * Files the reader has starred.
+   *
+   * Read as a list rather than as a flag on each file, because a `FileResponse`
+   * carries a `favouriteCount` but not whether *you* are one of them — the same
+   * asymmetry votes have, and answered the same way.
+   */
+  private readonly myFavouriteFilePage = httpResource<Page<FileItem>>(
+    () => {
+      const userId = this.me();
+      if (userId === null) return undefined;
+      return { url: `${API}/user/favourites/files`, params: { userId, size: MAX_PAGE_SIZE } };
+    },
+    { defaultValue: EMPTY_PAGE },
+  );
+
   private votedPosts(voteType: 'UPVOTE' | 'DOWNVOTE') {
     return httpResource<Page<Post>>(
       () => {
@@ -142,11 +167,9 @@ export class Community {
     return this.comments().find((c) => c.id === id);
   }
 
-  /** A thread, oldest first — a conversation reads forwards. */
+  /** One thread's comments. Ordering is the screen's to choose — see `sortItems`. */
   commentsOn(postId: number): Comment[] {
-    return this.comments()
-      .filter((c) => c.postId === postId)
-      .sort((a, b) => a.dateCreated.localeCompare(b.dateCreated));
+    return this.comments().filter((c) => c.postId === postId);
   }
 
   countComments(postId: number): number {
@@ -167,6 +190,9 @@ export class Community {
   /** Posts the reader has starred, newest first. */
   readonly favourites = computed(() => this.myFavouritePostPage.value().content);
 
+  /** Files the reader has starred, newest first. */
+  readonly favouriteFiles = computed(() => this.myFavouriteFilePage.value().content);
+
   /* --- The reader's own state on an item -------------------------------- */
 
   /** Which way the reader has voted on a post, if at all. */
@@ -184,6 +210,10 @@ export class Community {
 
   hasFavourited(postId: number): boolean {
     return this.favourites().some((p) => p.id === postId);
+  }
+
+  hasFavouritedFile(fileId: number): boolean {
+    return this.favouriteFiles().some((f) => f.id === fileId);
   }
 
   /* --- Permission, which shapes the interface rather than securing it ---- */
@@ -406,6 +436,20 @@ export class Community {
     );
   }
 
+  /** Star or unstar a file. The id is enough; the server holds the record. */
+  async toggleFavouriteFile(fileId: number): Promise<void> {
+    const userId = this.me();
+    if (userId === null) return;
+    const path = this.hasFavouritedFile(fileId)
+      ? '/user/favourites/files/remove'
+      : '/user/favourites/files';
+    await this.run(() =>
+      firstValueFrom(
+        this.http.post<FileItem>(`${API}${path}`, null, { params: { fileId, userId } }),
+      ),
+    );
+  }
+
   /**
    * Re-read everything a write could have changed.
    *
@@ -421,6 +465,7 @@ export class Community {
     this.myUpvotedComments.reload();
     this.myDownvotedComments.reload();
     this.myFavouritePostPage.reload();
+    this.myFavouriteFilePage.reload();
   }
 
   /**

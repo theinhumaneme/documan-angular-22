@@ -1,28 +1,41 @@
-import { Component, ElementRef, computed, effect, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, input, output, viewChild } from '@angular/core';
 
 /**
  * Asks before something that cannot be undone.
  *
- * Only for those. The library confirms in place everywhere else — the blog and
- * the consoles ask their question in the row they will act on, so the row stays
- * visible while the decision is made — and that is the right shape for an action
- * you could simply redo. Deleting is not one: the file leaves the bucket with
- * the row, the bucket has no versioning, and the question was previously the
- * smallest thing in a row that also held four buttons and a filename.
+ * The rule is "if it cannot be undone, it interrupts you", and it holds across
+ * the whole app: deleting a file, a folder, a subject, a post, a comment or an
+ * account all come through here. Renaming and closing a thread do not — they
+ * can be redone, so they stay inline.
  *
- * The rule is therefore "if it cannot be undone, it interrupts you", which is
- * why renaming is still inline. A dialog on every action would be the same
- * mistake in the other direction.
+ * One pattern rather than two. Destructive actions used to confirm in the row
+ * in the blog and the consoles and in a dialog in the library, which meant the
+ * weight of the question depended on which screen you were on rather than on
+ * what you were about to destroy. An in-row confirm is also answerable by
+ * reflex: the second click lands where the first one already was.
  *
  * Built on the native `<dialog>`. `showModal()` gives the focus trap, the
  * backdrop, Escape-to-close and top-layer stacking that a div would need
  * scripting to imitate — and gets the accessibility right by construction
  * rather than by a list of aria attributes that has to stay true.
+ *
+ * Render it unconditionally and drive it with `open`. Putting it behind an
+ * `@if` and passing `[open]="true"` looks equivalent and is not: `open` then
+ * never changes, so the effect below runs once and the dialog can only ever be
+ * shown at creation. Cancel, then ask again, and nothing happens — the element
+ * is still there, closed, with no input transition left to reopen it.
  */
 @Component({
   selector: 'app-confirm-dialog',
   template: `
-    <dialog #dialog class="confirm-dialog" (close)="dismissed.emit()" (click)="onBackdrop($event)">
+    <!-- The cancel event is Escape. Prevented so that closing goes through the
+         one path above, not the browser closing the element behind our back. -->
+    <dialog
+      #dialog
+      class="confirm-dialog"
+      (cancel)="$event.preventDefault(); close()"
+      (click)="onBackdrop($event)"
+    >
       <!-- One element inside the dialog, so a click landing on the dialog box
            itself is a backdrop click and a click on this is not. -->
       <div class="confirm-dialog__panel">
@@ -31,7 +44,7 @@ import { Component, ElementRef, computed, effect, input, output, viewChild } fro
         <p class="confirm-dialog__warning">This cannot be undone.</p>
         <div class="confirm-dialog__actions">
           <button type="button" class="confirm-dialog__cancel" (click)="close()">Cancel</button>
-          <button #confirm type="button" class="confirm-dialog__go" (click)="confirmed.emit()">
+          <button type="button" class="confirm-dialog__go" (click)="confirmed.emit()">
             {{ confirmLabel() }}
           </button>
         </div>
@@ -50,7 +63,6 @@ export class ConfirmDialog {
   readonly dismissed = output<void>();
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-  private readonly confirm = viewChild<ElementRef<HTMLButtonElement>>('confirm');
 
   /**
    * Focus lands on Cancel, not on the destructive button.
@@ -71,11 +83,15 @@ export class ConfirmDialog {
     }
   });
 
-  /** Present so the template can reference it; the real work is in `sync`. */
-  protected readonly label = computed(() => this.confirmLabel());
-
+  /**
+   * Cancel, the backdrop and Escape all mean the same thing, so all three say
+   * it the same way: tell the caller, and let the resulting `open` change close
+   * the element. Closing here and relying on the native `close` event to inform
+   * the caller would make the caller's state depend on a DOM event that only
+   * fires when the element happens to be open.
+   */
   protected close(): void {
-    this.dialog().nativeElement.close();
+    this.dismissed.emit();
   }
 
   /**

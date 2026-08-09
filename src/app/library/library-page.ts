@@ -24,7 +24,7 @@ import { Catalog } from '../catalog';
 import { Accounts } from '../accounts';
 import { Scopes } from './scopes';
 import { LibraryApi, SubjectDraft, problemText } from './library-api';
-import { ConfirmDialog } from './confirm-dialog';
+import { ConfirmDialog } from '../confirm-dialog';
 
 /**
  * Everything this screen can be in the middle of.
@@ -329,33 +329,30 @@ export class LibraryManagement {
     const i = this.intent();
     if (i.kind === 'deleteFile') {
       const file = this.rows().find((f) => f.id === i.fileId);
-      return (
-        file && {
-          title: 'Delete this file?',
-          detail: `“${file.name}” will be removed from ${this.currentFolder()?.name ?? 'this folder'}, and the stored copy will be deleted.`,
-          label: 'Delete file',
-        }
-      );
+      if (!file) return null;
+      return {
+        title: 'Delete this file?',
+        detail: `“${file.name}” will be removed from ${this.currentFolder()?.name ?? 'this folder'}, and the stored copy will be deleted.`,
+        label: 'Delete file',
+      };
     }
     if (i.kind === 'deleteFolder') {
       const folder = this.folders().find((f) => f.id === i.folderId);
-      return (
-        folder && {
-          title: 'Delete this folder?',
-          detail: `“${folder.name}” will be removed from this subject. A folder holding files cannot be deleted.`,
-          label: 'Delete folder',
-        }
-      );
+      if (!folder) return null;
+      return {
+        title: 'Delete this folder?',
+        detail: `“${folder.name}” will be removed from this subject. A folder holding files cannot be deleted.`,
+        label: 'Delete folder',
+      };
     }
     if (i.kind === 'deleteSubject') {
       const subject = this.subject();
-      return (
-        subject && {
-          title: 'Delete this subject?',
-          detail: `${subject.code} — ${subject.name} and its folders will be removed. A subject holding files cannot be deleted.`,
-          label: 'Delete subject',
-        }
-      );
+      if (!subject) return null;
+      return {
+        title: 'Delete this subject?',
+        detail: `${subject.code} — ${subject.name} and its folders will be removed. A subject holding files cannot be deleted.`,
+        label: 'Delete subject',
+      };
     }
     return null;
   });

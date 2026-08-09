@@ -28,7 +28,7 @@
   padding: var(--s2) var(--s3);
   background: transparent;
   border: 1px solid var(--wash);
-  border-radius: 2px;
+  border-radius: var(--radius);
   font: inherit;
   color: inherit;
   text-align: left;

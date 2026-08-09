@@ -24,7 +24,7 @@
   padding: 0;
   background: transparent;
   border: 1px solid var(--wash);
-  border-radius: 2px;
+  border-radius: var(--radius);
   color: var(--slate);
   cursor: pointer;
 }
@@ -52,7 +52,7 @@
 }
 
 .vote__button i {
-  font-size: 0.75rem;
+  font-size: var(--t-micro);
 }
 
 .vote__score {

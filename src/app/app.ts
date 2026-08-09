@@ -6,6 +6,9 @@ import { MenuItem } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Accounts } from './accounts';
 
+/** The year the Flask app first served a file. */
+const FOUNDED = 2020;
+
 /**
  * The shell.
  *
@@ -26,7 +29,11 @@ export class App {
   private readonly accounts = inject(Accounts);
   private readonly router = inject(Router);
 
-  protected readonly year = new Date().getFullYear();
+  /**
+   * The copyright range. Documan has been running since the Flask app in 2020;
+   * the far end is today, so the footer does not go stale on 1 January.
+   */
+  protected readonly copyright = `${FOUNDED}–${new Date().getFullYear()}`;
   protected readonly user = this.accounts.user;
   protected readonly signedIn = this.accounts.signedIn;
 
@@ -48,8 +55,7 @@ export class App {
     const me = this.user();
     if (!me) return [];
     const items: MenuItem[] = [
-      { label: 'My account', routerLink: '/account' },
-      { label: 'My posts', routerLink: ['/u', me.username] },
+      { label: 'Your account', routerLink: '/account' },
       { label: 'Favourites', routerLink: '/favourites' },
     ];
     if (this.accounts.canPost()) {

@@ -26,9 +26,13 @@ import { Accounts } from './accounts';
  * endpoints, which is a backend change.
  */
 function gate(allowed: (accounts: Accounts) => boolean): CanActivateFn {
-  return (_route, state) => {
+  return async (_route, state) => {
     const accounts = inject(Accounts);
     const router = inject(Router);
+    // Wait for the server to say who this is. Reading the signal synchronously
+    // answers "signed out" for every direct navigation, because the request has
+    // not returned yet — see Accounts.settled().
+    await accounts.settled();
     if (allowed(accounts)) return true;
     return accounts.signedIn()
       ? router.createUrlTree(['/forbidden'])
@@ -50,17 +54,17 @@ export const routes: Routes = [
 
   /* --- Account ------------------------------------------------------- */
   {
-    path: 'login',
-    loadComponent: () => import('./account/login').then((m) => m.Login),
+    path: 'account',
+    canActivate: [signedIn],
+    loadComponent: () => import('./account/profile').then((m) => m.Profile),
   },
   {
     path: 'register',
     loadComponent: () => import('./account/register').then((m) => m.Register),
   },
   {
-    path: 'account',
-    canActivate: [signedIn],
-    loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
+    path: 'login',
+    loadComponent: () => import('./account/login').then((m) => m.Login),
   },
 
   /* --- Student blog -------------------------------------------------- */
@@ -87,10 +91,6 @@ export const routes: Routes = [
     path: 'favourites',
     canActivate: [signedIn],
     loadComponent: () => import('./blog/favourites').then((m) => m.Favourites),
-  },
-  {
-    path: 'u/:username',
-    loadComponent: () => import('./account/profile').then((m) => m.Profile),
   },
 
   /* --- Consoles ------------------------------------------------------ */

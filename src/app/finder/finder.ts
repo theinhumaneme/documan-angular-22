@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { httpResource } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -12,19 +12,41 @@ import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
+import { Select } from 'primeng/select';
+import { Paginator } from 'primeng/paginator';
 import {
   API,
   EMPTY_PAGE,
   EMPTY_SEARCH,
+  FILE_KINDS,
+  FILE_TYPES,
   FileHit,
+  FileKind,
   MAX_PAGE_SIZE,
   Page,
+  SEARCH_SORTS,
+  SearchCriteria,
   SearchResponse,
+  SearchSort,
   Subject,
+  activeFilterCount,
   extensionOf,
   formatSize,
+  parseKind,
+  parsePage,
+  parseSort,
+  searchRequestParams,
 } from '../api';
 import { Catalog, Segment, bySlug } from '../catalog';
+
+/**
+ * Results per page.
+ *
+ * Twenty rather than the thirty asked for before, because the paginator is now
+ * real: every match is reachable, so a page is a page rather than the only
+ * window onto the results.
+ */
+const PAGE_SIZE = 20;
 
 /** One choice as PrimeNG's SelectButton wants it. */
 interface Choice extends Segment {
@@ -62,6 +84,8 @@ type Field = 'dept' | 'year' | 'sem';
     InputIcon,
     Message,
     Skeleton,
+    Select,
+    Paginator,
   ],
   templateUrl: './finder.html',
   styleUrl: './finder.css',
@@ -74,7 +98,15 @@ export class Finder {
   readonly dept = input<string>();
   readonly yr = input<string>();
   readonly sem = input<string>();
+
+  /* The search parameters. Query parameters rather than component state, so a
+   * filter change is a navigation and a result set is a link. Bound as inputs
+   * by `withComponentInputBinding`, the same way the address segments are. */
   readonly q = input<string>();
+  readonly type = input<string>();
+  readonly kind = input<string>();
+  readonly sort = input<string>();
+  readonly page = input<string>();
 
   protected readonly catalogLoading = this.catalog.loading;
   protected readonly catalogUnavailable = this.catalog.unavailable;
@@ -94,8 +126,70 @@ export class Finder {
     () => !!this.department() && !!this.year() && !!this.semester(),
   );
 
+  /**
+   * A segment in the URL that names nothing, or null.
+   *
+   * The address owns the root namespace, so anything that is not a declared
+   * route arrives here as a department code — `/CSX` from a typo, `/register`
+   * from a link to a page that has since gone. Without this the unresolved
+   * segment simply reads as unset, and the page is indistinguishable from home:
+   * the reader is told nothing, and a dead link looks like it worked.
+   *
+   * Only asked once the catalogue has arrived. Before that every code is
+   * unknown, and saying so would flash on each cold load.
+   */
+  protected readonly unknownAddress = computed(() => {
+    if (this.catalogLoading() || this.catalogUnavailable()) return null;
+    if (this.dept() && !this.department()) return this.dept()!;
+    if (this.yr() && !this.year()) return this.yr()!;
+    if (this.sem() && !this.semester()) return this.sem()!;
+    return null;
+  });
+
   protected readonly query = computed(() => this.q()?.trim() ?? '');
-  protected readonly searching = computed(() => this.query().length > 0);
+
+  /** Everything the reader has asked for, read off the URL. */
+  protected readonly criteria = computed<SearchCriteria>(() => ({
+    q: this.query(),
+    type: this.type() ?? null,
+    kind: parseKind(this.kind()),
+    sort: parseSort(this.sort()),
+    page: parsePage(this.page()),
+    departmentId: this.department()?.id,
+    yearId: this.year()?.id,
+    semesterId: this.semester()?.id,
+  }));
+
+  /**
+   * How many filters are set, for the badge on the toggle.
+   *
+   * The address is excluded: it is already spelled out in the locator directly
+   * above, and counting it here would state the same fact twice in two
+   * different notations.
+   */
+  protected readonly filterCount = computed(() => activeFilterCount(this.criteria()));
+
+  /**
+   * Searching means a query *or* a filter.
+   *
+   * "Every PDF in CSE III" is a real question with no words in it. Gating the
+   * file-type filter behind having typed something would make it unaskable,
+   * and Meilisearch is happy to apply filters to an empty query.
+   */
+  protected readonly searching = computed(() => this.query().length > 0 || this.filterCount() > 0);
+
+  /** Open/closed is not a fact about the results, so it stays out of the URL. */
+  protected readonly filtersOpen = signal(false);
+
+  protected readonly sortOptions = SEARCH_SORTS;
+  protected readonly kindOptions = FILE_KINDS;
+  protected readonly typeOptions = FILE_TYPES;
+  /* The address, as the panel's selects want it. Same three lists the buttons
+   * above are built from — the panel is a second view of one state, not a
+   * second state. */
+  protected readonly catalogDepartments = this.catalog.departments;
+  protected readonly catalogYears = this.catalog.years;
+  protected readonly catalogSemesters = this.catalog.semesters;
 
   /**
    * The three parts of the address, in the order they must be chosen. A part
@@ -153,20 +247,22 @@ export class Finder {
   protected readonly hits = httpResource<SearchResponse<FileHit>>(
     () => {
       if (!this.searching()) return undefined;
-      const params: Record<string, string | number> = { q: this.query(), size: 30 };
-      const department = this.department();
-      const year = this.year();
-      const semester = this.semester();
-      if (department) params['departmentId'] = department.id;
-      if (year) params['yearId'] = year.id;
-      if (semester) params['semesterId'] = semester.id;
-      return { url: `${API}/search/files`, params };
+      return {
+        url: `${API}/search/files`,
+        params: searchRequestParams(this.criteria(), PAGE_SIZE),
+      };
     },
     { defaultValue: EMPTY_SEARCH },
   );
 
   /** Search is optional in the backend, so losing it must not lose browsing. */
   protected readonly searchDown = computed(() => !!this.hits.error());
+
+  protected readonly pageSize = PAGE_SIZE;
+  /** Exact, so the paginator is not built on a guess. See `SearchResponse`. */
+  protected readonly totalHits = computed(() => this.hits.value().totalHits);
+  /** PrimeNG's paginator counts rows from zero; the URL counts pages from one. */
+  protected readonly firstRow = computed(() => (this.criteria().page - 1) * PAGE_SIZE);
 
   protected readonly scopeLabel = computed(() => {
     const parts = [this.department()?.code, this.year()?.code, this.semester()?.code].filter(
@@ -181,7 +277,15 @@ export class Finder {
    * `/ECE/III/I` rather than starting over, and the running query survives.
    */
   protected pick(field: Field, event: SelectButtonChangeEvent): void {
-    const code: string | null = event.value;
+    this.goToAddress(field, event.value);
+  }
+
+  /** The same move from inside the filter panel, where the control is a select. */
+  protected pickInPanel(field: Field, code: string | null): void {
+    this.goToAddress(field, code);
+  }
+
+  private goToAddress(field: Field, code: string | null): void {
     if (!code) return;
     const dept = this.department()?.code;
     const year = this.year()?.code;
@@ -192,7 +296,10 @@ export class Finder {
         : field === 'year'
           ? path(dept, code, sem)
           : path(dept, year, code);
-    this.router.navigate(target, { queryParams: this.searching() ? { q: this.query() } : {} });
+    // The filters survive a change of address: narrowing to PDFs and then
+    // switching department is one question asked of somewhere else, not a new
+    // question. The page does not survive it — see `setParams`.
+    this.router.navigate(target, { queryParams: this.searchParams({}) });
   }
 
   /**
@@ -202,12 +309,72 @@ export class Finder {
    */
   protected runSearch(event: Event, value: string): void {
     event.preventDefault();
-    const q = value.trim();
+    this.setParams({ q: value.trim() || null });
+  }
+
+  /* --- The filters ------------------------------------------------------
+   *
+   * Each writes straight to the URL. They apply on change rather than on a
+   * submit, because unlike the text box a filter is one click on a considered
+   * value: there is nothing half-finished to protect. */
+
+  protected setType(type: string | null): void {
+    this.setParams({ type });
+  }
+
+  protected setKind(kind: FileKind): void {
+    this.setParams({ kind: kind === 'any' ? null : kind });
+  }
+
+  protected setSort(sort: SearchSort): void {
+    this.setParams({ sort: sort === 'relevance' ? null : sort });
+  }
+
+  protected goToPage(first: number): void {
+    const page = Math.floor(first / PAGE_SIZE) + 1;
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { q: q || null },
+      queryParams: { page: page > 1 ? page : null },
       queryParamsHandling: 'merge',
     });
+  }
+
+  protected clearFilters(): void {
+    this.setParams({ type: null, kind: null, sort: null });
+  }
+
+  /**
+   * Write search parameters, and go back to the first page.
+   *
+   * Every filter change resets the page. Narrowing to PDFs while on page three
+   * would otherwise land on page three of a result set that no longer has
+   * three pages, which reads as the filter having found nothing.
+   */
+  private setParams(changes: Record<string, string | null>): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { ...changes, page: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  /**
+   * The current search as query parameters, for a navigation that replaces
+   * them wholesale rather than merging. A default is written as absent, so two
+   * routes to the same results produce the same URL.
+   */
+  private searchParams(changes: Record<string, string | null>): Record<string, string> {
+    const criteria = this.criteria();
+    const current: Record<string, string | null> = {
+      q: criteria.q || null,
+      type: criteria.type,
+      kind: criteria.kind === 'any' ? null : criteria.kind,
+      sort: criteria.sort === 'relevance' ? null : criteria.sort,
+      ...changes,
+    };
+    return Object.fromEntries(
+      Object.entries(current).filter(([, value]) => value !== null),
+    ) as Record<string, string>;
   }
 
   protected subjectLink(subject: Subject): string[] {

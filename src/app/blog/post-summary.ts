@@ -34,11 +34,7 @@ import { Community } from '../community';
         </h3>
         <p class="summary__standfirst">{{ post().description }}</p>
         <p class="data summary__byline">
-          @if (author(); as who) {
-            <a [routerLink]="['/u', who.username]">{{ who.username }}</a>
-          } @else {
-            <span>account removed</span>
-          }
+          <span>{{ author()?.username ?? 'account removed' }}</span>
           · {{ formatDate(post().dateCreated) }} · {{ commentCount() }}
           {{ commentCount() === 1 ? 'comment' : 'comments' }}
           @if (post().commentsClosed) {

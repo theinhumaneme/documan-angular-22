@@ -1,0 +1,99 @@
+<section class="head-band">
+  <div class="wrap">
+    <span class="label head-band__eyebrow">Account</span>
+    <h1 class="head-band__title">Your account</h1>
+    @if (unfiled()) {
+      <p class="head-band__standfirst">
+        Your course is not set yet, so the library cannot open on your own year. Choose it below.
+      </p>
+    }
+  </div>
+</section>
+
+<section class="wrap">
+  @if (current(); as me) {
+    <form class="form" (submit)="save($event)">
+      @if (error()) {
+        <p-message severity="error" styleClass="form__field">{{ error() }}</p-message>
+      }
+      @if (saved()) {
+        <p-message severity="success" styleClass="form__field">Saved.</p-message>
+      }
+
+      <div class="form__field">
+        <span class="label">Name</span>
+        <p>{{ me.firstName }} {{ me.lastName }}</p>
+        <span class="form__hint"
+          >Your name and email come from your sign-in and are changed there.</span
+        >
+      </div>
+
+      <div class="form__field">
+        <span class="label">Email</span>
+        <p class="data">{{ me.email }}</p>
+      </div>
+
+      <label class="form__field">
+        <span class="label">Department</span>
+        <select class="select" (change)="departmentId.set(asId($event))">
+          <option value="">Choose a department</option>
+          @for (department of departments(); track department.id) {
+            <option [value]="department.id" [selected]="department.id === departmentId()">
+              {{ department.name }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <label class="form__field">
+        <span class="label">Year</span>
+        <select class="select" (change)="yearId.set(asId($event))">
+          <option value="">Choose a year</option>
+          @for (year of years(); track year.id) {
+            <option [value]="year.id" [selected]="year.id === yearId()">{{ year.name }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="form__field">
+        <span class="label">Semester</span>
+        <select class="select" (change)="semesterId.set(asId($event))">
+          <option value="">Choose a semester</option>
+          @for (semester of semesters(); track semester.id) {
+            <option [value]="semester.id" [selected]="semester.id === semesterId()">
+              {{ semester.name }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <div class="form__actions">
+        <button pButton severity="contrast" type="submit" [disabled]="busy()">
+          {{ busy() ? 'Saving…' : 'Save' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Shown rather than hidden: "a moderator has not granted you posting yet"
+         appears on the blog with no indication of whether that is a wait or a
+         fault. Here at least the state is legible. -->
+    <div class="form">
+      <h2 class="label">What you may do</h2>
+      <p>
+        Role: <b>{{ me.role }}</b
+        ><br />
+        Write posts: <b>{{ me.canPost ? 'yes' : 'not yet' }}</b
+        ><br />
+        Comment: <b>{{ me.canComment ? 'yes' : 'not yet' }}</b>
+      </p>
+      @if (!me.canPost || !me.canComment) {
+        <p class="form__hint">
+          Posting and commenting are granted by a moderator. Reading the library and the blog needs
+          neither.
+        </p>
+      }
+    </div>
+  } @else {
+    <p>You are not signed in. <a routerLink="/login">Log in</a> to see your account.</p>
+  }
+</section>

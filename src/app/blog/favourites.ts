@@ -1,9 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ButtonDirective } from 'primeng/button';
 import { Tag } from 'primeng/tag';
 import { FileItem, extensionOf, formatSize } from '../api';
-import { Accounts } from '../accounts';
 import { Community } from '../community';
 import { PostSummary } from './post-summary';
 
@@ -123,16 +122,15 @@ import { PostSummary } from './post-summary';
   `,
 })
 export class Favourites {
-  private readonly accounts = inject(Accounts);
   private readonly community = inject(Community);
 
   protected readonly posts = this.community.favourites;
-  protected readonly files = computed(() => this.accounts.user()?.favouriteFiles ?? []);
+  protected readonly files = this.community.favouriteFiles;
   protected readonly extensionOf = extensionOf;
   protected readonly formatSize = formatSize;
 
   /** The toggle is symmetric, so removing is starring an already-starred file. */
   protected unstar(file: FileItem): void {
-    this.accounts.toggleFavouriteFile(file);
+    void this.community.toggleFavouriteFile(file.id);
   }
 }

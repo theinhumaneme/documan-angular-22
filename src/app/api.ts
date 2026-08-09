@@ -157,16 +157,23 @@ export interface FileHit {
 }
 
 /**
- * Meilisearch's own envelope. `estimatedTotalHits` is estimated on purpose —
- * the engine trades an exact count for speed — so it is shown as an
- * approximation and never used to drive pagination.
+ * Meilisearch's own envelope.
+ *
+ * The count is exact. The query is issued in the engine's paged mode, which
+ * counts the matches rather than estimating them, so `totalHits` and
+ * `totalPages` can be paginated on. `estimatedTotalHits` predates that and now
+ * carries the same number; it is kept only so nothing reading it breaks.
  */
 export interface SearchResponse<T> {
   hits: T[];
   query: string;
   page: number;
   size: number;
+  /** Deprecated. Now carries the same exact number as `totalHits`. */
   estimatedTotalHits: number;
+  /** Exact: the query is issued in Meilisearch's paged mode, which counts. */
+  totalHits: number;
+  totalPages: number;
   processingTimeMs: number;
 }
 
@@ -176,8 +183,131 @@ export const EMPTY_SEARCH: SearchResponse<never> = {
   page: 0,
   size: 0,
   estimatedTotalHits: 0,
+  totalHits: 0,
+  totalPages: 0,
   processingTimeMs: 0,
 };
+
+/* --- What a reader has asked search for -------------------------------------
+ *
+ * All of it lives in the URL: the address is the path, everything below is a
+ * query parameter. So a filter control navigates rather than setting local
+ * state, the back button walks filters backwards, and a result set is a link
+ * that can be pasted into a group chat.
+ *
+ * A default is never written to the URL and never sent to the server. "Sorted
+ * by relevance, page one, any file type, either kind" is what absence already
+ * means at both ends, and spelling it out would give the same results two
+ * different addresses.
+ */
+
+/** The orders offered, mapped below onto the index's sortable attributes. */
+export type SearchSort = 'relevance' | 'newest' | 'largest' | 'starred';
+
+export const SEARCH_SORTS: { label: string; value: SearchSort }[] = [
+  { label: 'Relevance', value: 'relevance' },
+  { label: 'Newest', value: 'newest' },
+  { label: 'Largest', value: 'largest' },
+  { label: 'Most starred', value: 'starred' },
+];
+
+/**
+ * Whether the file's subject is a lab or a theory subject.
+ *
+ * One control with three states rather than two checkboxes: a subject can be
+ * both, so a pair of independent boxes would let a reader ask for "lab but not
+ * theory", which the API has no way to express.
+ */
+export type FileKind = 'any' | 'lab' | 'theory';
+
+export const FILE_KINDS: { label: string; value: FileKind }[] = [
+  { label: 'Any', value: 'any' },
+  { label: 'Lab', value: 'lab' },
+  { label: 'Theory', value: 'theory' },
+];
+
+/**
+ * The file types offered.
+ *
+ * A fixed list rather than the types actually present, because the counts that
+ * would make a live list worth having — "pdf 24, docx 3" — are a facet
+ * distribution the API does not return yet. Deriving the list from the hits on
+ * screen was the other option and is worse: the choices would change as you
+ * paged.
+ */
+export const FILE_TYPES = ['pdf', 'docx', 'pptx', 'xlsx', 'jpg', 'png', 'txt'];
+
+export interface SearchCriteria {
+  q: string;
+  /** A file extension, lower case, or null for any. */
+  type: string | null;
+  kind: FileKind;
+  sort: SearchSort;
+  /** 1-based, the way a reader counts pages. */
+  page: number;
+  departmentId?: number;
+  yearId?: number;
+  semesterId?: number;
+}
+
+/** Which sortable attribute each order asks for. Relevance asks for none. */
+const SORT_ATTRIBUTE: Record<Exclude<SearchSort, 'relevance'>, string> = {
+  newest: 'dateCreated:desc',
+  largest: 'size:desc',
+  starred: 'favouriteCount:desc',
+};
+
+export function parseSort(raw: string | null | undefined): SearchSort {
+  return SEARCH_SORTS.some((s) => s.value === raw) ? (raw as SearchSort) : 'relevance';
+}
+
+export function parseKind(raw: string | null | undefined): FileKind {
+  return raw === 'lab' || raw === 'theory' ? raw : 'any';
+}
+
+/**
+ * The page a reader is on, counting from one.
+ *
+ * Anything that is not a whole number above zero is the first page. A hand-
+ * edited `?page=0` or `?page=-2` would otherwise page backwards off the front
+ * of the results.
+ */
+export function parsePage(raw: string | null | undefined): number {
+  const page = Number(raw);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+}
+
+/**
+ * The criteria as query parameters for `GET /search/files`.
+ *
+ * Pages count from one here and from zero on the wire, following Spring. That
+ * conversion happens on this line and nowhere else.
+ */
+export function searchRequestParams(
+  criteria: SearchCriteria,
+  size: number,
+): Record<string, string | number | boolean> {
+  const params: Record<string, string | number | boolean> = { size };
+  const q = criteria.q.trim();
+  if (q) params['q'] = q;
+  if (criteria.departmentId !== undefined) params['departmentId'] = criteria.departmentId;
+  if (criteria.yearId !== undefined) params['yearId'] = criteria.yearId;
+  if (criteria.semesterId !== undefined) params['semesterId'] = criteria.semesterId;
+  if (criteria.type) params['extension'] = criteria.type;
+  if (criteria.kind !== 'any') params[criteria.kind] = true;
+  if (criteria.sort !== 'relevance') params['sort'] = SORT_ATTRIBUTE[criteria.sort];
+  if (criteria.page > 1) params['page'] = criteria.page - 1;
+  return params;
+}
+
+/** How many of the filters a reader has set, not counting the address. */
+export function activeFilterCount(criteria: SearchCriteria): number {
+  return (
+    (criteria.type ? 1 : 0) +
+    (criteria.kind !== 'any' ? 1 : 0) +
+    (criteria.sort !== 'relevance' ? 1 : 0)
+  );
+}
 
 /** "1264 → 1.2 KB". Bytes are what the API gives us; nobody reads bytes. */
 export function formatSize(bytes: number): string {
@@ -327,9 +457,10 @@ export function formatDate(iso: string): string {
  * endpoints ship, the types above the wire do not have to change.
  *
  * Posts and comments are served: `community.ts` reads and writes them over
- * `/post` and `/comment`. Accounts are not — there is no token to send until
- * Azure AD lands, so `accounts.ts` still holds the directory in the browser and
- * these `User` and `Role` shapes are what it will be replaced by.
+ * `/post` and `/comment`. The signed-in account is too — `accounts.ts` reads it
+ * from `/user/me` with the Clerk token attached. What is still held in the
+ * browser is the *directory*: the seeded list the admin console lists and edits,
+ * which `/user/all` and the role endpoints replace.
  */
 
 export type RoleName = 'regular' | 'maintainer' | 'moderator' | 'admin';
@@ -344,9 +475,9 @@ export type RoleName = 'regular' | 'maintainer' | 'moderator' | 'admin';
  * alternative, two unranked side-by-side roles, would mean every gate naming
  * both and a moderator being unable to file a syllabus.
  *
- * documan-java21's SQL/role.sql seeds only regular, moderator and admin, so a
- * `maintainer` row has to be inserted there before this role can come from the
- * server rather than from the stand-in directory.
+ * These four and their order have to match `RoleName` in documan-java21, which
+ * is what the server ranks a promotion against. Rank is not the role's id in
+ * either place: `maintainer` was seeded last, so by id it would outrank admin.
  */
 export const ROLE_RANK: Record<RoleName, number> = {
   regular: 0,
@@ -372,16 +503,62 @@ export interface Account {
   verified: boolean;
   acceptedTerms: boolean;
   dateCreated: string;
-  /**
-   * Files this account has starred, newest first.
-   *
-   * The whole file, not its id. The catalogue can only be asked for files by
-   * subject — there is no `GET /file?fileId=` — so an id could not be turned
-   * back into a name and a size to draw a row with. Keeping the record that was
-   * starred also matches `User.favouriteFiles` on the server, which is a list
-   * of File entities rather than a list of keys.
-   */
-  favouriteFiles: FileItem[];
+}
+
+/**
+ * An account exactly as `UserResponse` sends it, which is not the shape the
+ * screens want.
+ *
+ * Two differences, both the server being right and the client being convenient.
+ * The role arrives as the row — `{ id, name }` — because that is what it is on
+ * the server, while every gate in this app compares role *names*; and the terms
+ * flag is spelled out in full. Rather than teach both spellings to every screen,
+ * `toAccount` below is the one place the wire shape is read.
+ */
+export interface UserResponse {
+  id: number;
+  username: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: { id: number; name: string };
+  department: Department | null;
+  year: Year | null;
+  semester: Semester | null;
+  canPost: boolean;
+  canComment: boolean;
+  verified: boolean;
+  acceptedTermsOfService: boolean;
+  dateCreated: string;
+}
+
+/**
+ * The wire shape to the one the screens read.
+ *
+ * An unrecognised role name falls back to `regular` rather than throwing. The
+ * names are seeded by documan-java21's `SQL/role.sql` and mirrored by
+ * `ROLE_RANK` above, so a mismatch means the two have drifted — and the safe
+ * reading of a role this client does not understand is the one that grants
+ * nothing, not a blank screen.
+ */
+export function toAccount(response: UserResponse): Account {
+  const role = response.role.name.toLowerCase();
+  return {
+    id: response.id,
+    username: response.username,
+    firstName: response.firstName,
+    lastName: response.lastName,
+    email: response.email,
+    role: role in ROLE_RANK ? (role as RoleName) : 'regular',
+    department: response.department,
+    year: response.year,
+    semester: response.semester,
+    canPost: response.canPost,
+    canComment: response.canComment,
+    verified: response.verified,
+    acceptedTerms: response.acceptedTermsOfService,
+    dateCreated: response.dateCreated,
+  };
 }
 
 /**
@@ -433,4 +610,39 @@ export type Vote = 'up' | 'down' | null;
 /** Net score. What the reader is actually shown next to the arrows. */
 export function scoreOf(item: { upvoteCount: number; downvoteCount: number }): number {
   return item.upvoteCount - item.downvoteCount;
+}
+
+/** How a reader has asked for a list of posts or comments to be ordered. */
+export type SortOrder = 'recent' | 'top';
+
+/** The choice as the screens offer it. One list, so the words never diverge. */
+export const SORT_OPTIONS: { label: string; value: SortOrder }[] = [
+  { label: 'Recent', value: 'recent' },
+  { label: 'Most upvoted', value: 'top' },
+];
+
+/**
+ * Order posts or comments. One function for both: they are voted on and dated
+ * identically, and a second copy would be the place the two orders drift apart.
+ *
+ * `top` ranks by net score rather than by raw upvotes, because the score is the
+ * number printed beside the arrows — ordering by a figure the reader cannot see
+ * would put a contested +1 above a quiet +3 with nothing on screen to explain
+ * it. That is also why this is done here rather than with `sort=upvoteCount` on
+ * the request: the server has columns for the two tallies but none for their
+ * difference, and the page is already in memory.
+ *
+ * Ties on score fall back to the newer item, so the order is total and a list
+ * does not reshuffle between renders.
+ *
+ * Returns a new array; the caller's list is left alone, which matters because
+ * every caller is sorting a signal's value.
+ */
+export function sortItems<
+  T extends { dateCreated: string; upvoteCount: number; downvoteCount: number },
+>(items: readonly T[], order: SortOrder): T[] {
+  const newestFirst = (a: T, b: T) => b.dateCreated.localeCompare(a.dateCreated);
+  return [...items].sort(
+    order === 'recent' ? newestFirst : (a, b) => scoreOf(b) - scoreOf(a) || newestFirst(a, b),
+  );
 }

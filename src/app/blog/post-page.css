@@ -66,18 +66,7 @@
   border-top: 1px solid var(--wash);
 }
 
-/* A destructive action asking its question in the row it will act on. */
-.confirm {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s3);
-}
-
-.confirm__text {
-  font-size: var(--t-small);
-}
-
+/* Backing out of a comment edit. Deleting asks through ConfirmDialog instead. */
 .confirm__cancel {
   background: none;
   border: 0;
@@ -97,6 +86,16 @@
 
 .thread {
   padding-bottom: var(--s7);
+}
+
+/* The count and the sort share a line. The count keeps the section label's own
+   top spacing, so the row is aligned on the baseline rather than centred. */
+.thread__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
 }
 
 .thread__closed,
@@ -173,10 +172,6 @@
 
 .link-action:hover {
   color: var(--ink);
-}
-
-.link-action--danger:hover {
-  color: #a4262c;
 }
 
 @media (max-width: 40rem) {

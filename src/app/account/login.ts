@@ -4,50 +4,84 @@ import { FormsModule } from '@angular/forms';
 import { InputText } from 'primeng/inputtext';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
-import { Accounts } from '../accounts';
+import { Auth, authErrorText } from '../auth';
 
 /**
  * Sign in.
  *
- * The page is honest about being a stand-in, in the interface's own voice and
- * above the form rather than in small print under it — someone about to type a
- * password deserves to know before they type it, not after.
+ * Two stages, though most sign-ins only ever show the first. Clerk has Device
+ * Trust on by default, so the first attempt from a new browser comes back
+ * wanting a code mailed to the reader before it will hand over a session. That
+ * is a real check — it stops a stolen password on its own being enough — so the
+ * screen asks for the code rather than the app switching the protection off.
  *
- * The seeded accounts are offered as buttons because the roles are the point:
- * the gates around posting, moderation and the admin console cannot be judged
- * without being able to arrive as each kind of person. They disappear with the
- * stand-in.
+ * A returning reader on a browser Clerk already trusts skips straight through
+ * and never sees the second stage.
+ *
+ * Errors come back in Clerk's words. "Password is incorrect" and "Couldn't find
+ * your account" are distinctions the reader can act on, and inventing a vaguer
+ * message here would only hide them.
  */
 @Component({
   selector: 'app-login',
-  imports: [RouterLink, FormsModule, InputText, ButtonDirective, Message],
+  imports: [FormsModule, RouterLink, InputText, ButtonDirective, Message],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })
 export class Login {
-  private readonly accounts = inject(Accounts);
+  private readonly auth = inject(Auth);
   private readonly router = inject(Router);
 
-  /** Where to go after signing in. Set by the route guard that sent us here. */
+  /** Where to go afterwards. Set by the route guard that sent us here. */
   readonly next = input<string>();
 
-  protected readonly username = signal('');
+  protected readonly stage = signal<'credentials' | 'verify'>('credentials');
+  protected readonly email = signal('');
   protected readonly password = signal('');
+  protected readonly code = signal('');
   protected readonly error = signal<string | null>(null);
-  protected readonly examples = this.accounts.examples;
+  protected readonly busy = signal(false);
 
-  protected submit(event: Event): void {
+  protected async submit(event: Event): Promise<void> {
     event.preventDefault();
-    const failure = this.accounts.signIn(this.username(), this.password());
-    this.error.set(failure);
-    if (!failure) this.router.navigateByUrl(this.next() ?? '/blog');
+    if (this.busy()) return;
+
+    const email = this.email().trim();
+    if (!email) return this.error.set('Enter your email address.');
+    if (!this.password()) return this.error.set('Enter your password.');
+
+    this.error.set(null);
+    this.busy.set(true);
+    try {
+      const outcome = await this.auth.signIn(email, this.password());
+      if (outcome === 'needs-code') {
+        this.stage.set('verify');
+        return;
+      }
+      await this.router.navigateByUrl(this.next() ?? '/blog');
+    } catch (e) {
+      this.error.set(authErrorText(e, 'Could not sign you in. Try again.'));
+    } finally {
+      // Cleared even on success: navigation can be cancelled by a guard, and a
+      // form left disabled with no error is a dead end.
+      this.busy.set(false);
+    }
   }
 
-  /** Fill the form from an example rather than signing in behind the reader's
-   * back, so the flow they see is the flow everyone else gets. */
-  protected use(username: string): void {
-    this.username.set(username);
-    this.password.set('preview');
+  protected async submitCode(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.busy()) return;
+    if (!this.code().trim()) return this.error.set('Enter the code we emailed you.');
+
     this.error.set(null);
+    this.busy.set(true);
+    try {
+      await this.auth.verifyDevice(this.code().trim());
+      await this.router.navigateByUrl(this.next() ?? '/blog');
+    } catch (e) {
+      this.error.set(authErrorText(e, 'That code was not accepted. Check it and try again.'));
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

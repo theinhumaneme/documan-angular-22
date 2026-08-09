@@ -16,6 +16,15 @@
       <p class="locator__lede">Every subject in Documan has an address. Build one, or search.</p>
     }
 
+    <!-- Said before the pickers, not instead of them: the way out of a dead
+         address is to build a live one, and that control is right below. -->
+    @if (unknownAddress(); as unknown) {
+      <p-message severity="warn" styleClass="locator__down">
+        There is nothing filed under <b>{{ unknown }}</b
+        >. The link may be old, or the code mistyped — pick an address below.
+      </p-message>
+    }
+
     @if (catalogUnavailable()) {
       <p-message severity="error" styleClass="locator__down">
         The catalogue is not responding. Reload the page, or try again in a few minutes.
@@ -62,8 +71,113 @@
             />
           </p-iconfield>
           <button pButton severity="contrast" type="submit">Search</button>
+          <!-- Beside Search, because it asks about the same thing. The count is
+               the filters only: the address is already spelled out above. -->
+          <button
+            pButton
+            severity="secondary"
+            type="button"
+            [attr.aria-expanded]="filtersOpen()"
+            aria-controls="filters"
+            (click)="filtersOpen.set(!filtersOpen())"
+          >
+            Filters
+            @if (filterCount()) {
+              <span class="filters__count">{{ filterCount() }}</span>
+            }
+          </button>
         </div>
       </form>
+
+      @if (filtersOpen()) {
+        <div class="filters" id="filters">
+          <label class="filters__pick">
+            <span class="label">Department</span>
+            <p-select
+              [options]="catalogDepartments()"
+              optionLabel="name"
+              optionValue="code"
+              placeholder="Any"
+              [showClear]="false"
+              [ngModel]="department()?.code ?? null"
+              (ngModelChange)="pickInPanel('dept', $event)"
+              name="filterDept"
+            />
+          </label>
+
+          <label class="filters__pick">
+            <span class="label">Year</span>
+            <p-select
+              [options]="catalogYears()"
+              optionLabel="name"
+              optionValue="code"
+              placeholder="Any"
+              [disabled]="!department()"
+              [ngModel]="year()?.code ?? null"
+              (ngModelChange)="pickInPanel('year', $event)"
+              name="filterYear"
+            />
+          </label>
+
+          <label class="filters__pick">
+            <span class="label">Semester</span>
+            <p-select
+              [options]="catalogSemesters()"
+              optionLabel="name"
+              optionValue="code"
+              placeholder="Any"
+              [disabled]="!year()"
+              [ngModel]="semester()?.code ?? null"
+              (ngModelChange)="pickInPanel('sem', $event)"
+              name="filterSem"
+            />
+          </label>
+
+          <label class="filters__pick">
+            <span class="label">File type</span>
+            <p-select
+              [options]="typeOptions"
+              placeholder="Any type"
+              [showClear]="true"
+              [ngModel]="criteria().type"
+              (ngModelChange)="setType($event)"
+              name="filterType"
+            />
+          </label>
+
+          <label class="filters__pick">
+            <span class="label">Subject kind</span>
+            <p-select
+              [options]="kindOptions"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="criteria().kind"
+              (ngModelChange)="setKind($event)"
+              name="filterKind"
+            />
+          </label>
+
+          <label class="filters__pick">
+            <span class="label">Sort</span>
+            <p-select
+              [options]="sortOptions"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="criteria().sort"
+              (ngModelChange)="setSort($event)"
+              name="filterSort"
+            />
+          </label>
+
+          <!-- Only when there is something to clear. A permanently present
+               control that usually does nothing teaches readers to ignore it. -->
+          @if (filterCount()) {
+            <button type="button" class="filters__clear" (click)="clearFilters()">
+              Clear filters
+            </button>
+          }
+        </div>
+      }
     }
   </div>
 </section>
@@ -84,50 +198,69 @@
         <p-skeleton height="4rem" styleClass="row-ghost" />
       }
     } @else if (hits.value().hits.length === 0) {
+      <!-- A filter-only search has no words to quote back, so the empty state
+           names whichever of the two the reader actually gave. -->
       <div class="state">
-        <h2>No files match “{{ query() }}”</h2>
+        @if (query()) {
+          <h2>No files match “{{ query() }}”</h2>
+        } @else {
+          <h2>Nothing filed under those filters</h2>
+        }
         <p>
-          Try a subject code such as <b>DBMS</b>, or fewer words. Widening the address searches more
-          of the library.
+          @if (query()) {
+            Try a subject code such as <b>DBMS</b>, or fewer words.
+          }
+          @if (filterCount()) {
+            Clearing a filter or widening the address searches more of the library.
+          } @else {
+            Widening the address searches more of the library.
+          }
         </p>
       </div>
     } @else {
-      <p-dataview [value]="hits.value().hits" [paginator]="true" [rows]="10" layout="list">
-        <ng-template #header>
-          <h2 class="label">
-            about {{ hits.value().estimatedTotalHits }} files in {{ scopeLabel() }}
-          </h2>
-        </ng-template>
-        <ng-template #list let-items>
-          <ul class="hit-list">
-            @for (hit of items; track hit.id) {
-              <li class="hit">
-                <p-tag
-                  severity="contrast"
-                  [value]="hit.extension || extensionOf(hit.name)"
-                  styleClass="type-tag"
-                />
-                <span class="hit__body">
-                  <span class="hit__name">{{ hit.name }}</span>
-                  <a class="hit__where data" [routerLink]="hitLink(hit)">
-                    {{ hit.departmentName }} · {{ hit.yearValue }} · {{ hit.semesterName }} ·
-                    {{ hit.subjectCode }}
-                  </a>
-                </span>
-                <span class="data hit__size">{{ formatSize(hit.size) }}</span>
-                <a
-                  pButton
-                  severity="contrast"
-                  [href]="hit.objectUrl"
-                  [attr.download]="hit.name"
-                  [attr.aria-label]="'Download ' + hit.name"
-                  >Download</a
-                >
-              </li>
-            }
-          </ul>
-        </ng-template>
-      </p-dataview>
+      <!-- The count is exact and every match is reachable, so it is stated
+           plainly rather than hedged as "about". -->
+      <h2 class="label results__count">
+        {{ totalHits() }} {{ totalHits() === 1 ? 'file' : 'files' }} in {{ scopeLabel() }}
+      </h2>
+      <ul class="hit-list">
+        @for (hit of hits.value().hits; track hit.id) {
+          <li class="hit">
+            <p-tag
+              severity="contrast"
+              [value]="hit.extension || extensionOf(hit.name)"
+              styleClass="type-tag"
+            />
+            <span class="hit__body">
+              <span class="hit__name">{{ hit.name }}</span>
+              <a class="hit__where data" [routerLink]="hitLink(hit)">
+                {{ hit.departmentName }} · {{ hit.yearValue }} · {{ hit.semesterName }} ·
+                {{ hit.subjectCode }}
+              </a>
+            </span>
+            <span class="data hit__size">{{ formatSize(hit.size) }}</span>
+            <a
+              pButton
+              severity="contrast"
+              [href]="hit.objectUrl"
+              [attr.download]="hit.name"
+              [attr.aria-label]="'Download ' + hit.name"
+              >Download</a
+            >
+          </li>
+        }
+      </ul>
+
+      <!-- Server-side. The page is in the URL, so a link to page three opens
+           page three, and the total is exact rather than estimated. -->
+      @if (totalHits() > pageSize) {
+        <p-paginator
+          [first]="firstRow()"
+          [rows]="pageSize"
+          [totalRecords]="totalHits()"
+          (onPageChange)="goToPage($event.first ?? 0)"
+        />
+      }
     }
   } @else if (!complete()) {
     <div class="state">

@@ -107,20 +107,29 @@ export const Cyanotype = definePreset(Aura, {
           hoverColor: '{amber.400}',
           activeColor: '{amber.600}',
         },
-        // Blueprint paper through to Prussian ink.
+        /**
+         * Blueprint paper through to Prussian ink.
+         *
+         * The six steps the app names in `styles.css` are taken from there
+         * rather than restated here — a preset value is emitted into CSS
+         * verbatim, so `var()` resolves at paint like any other. That keeps one
+         * definition of the palette: change `--paper` and both the hand-drawn
+         * controls and every PrimeNG component move together. The unnamed steps
+         * are interpolation between them, not decisions, so they stay literal.
+         */
         surface: {
-          0: '#ffffff',
-          50: '#f7f9fb',
-          100: '#edf0f5',
-          200: '#dce3ed',
+          0: 'var(--card)',
+          50: 'var(--sheet)',
+          100: 'var(--paper)',
+          200: 'var(--wash)',
           300: '#c3cedd',
           400: '#9aa9bf',
-          500: '#5a6b84',
+          500: 'var(--slate)',
           600: '#47576f',
           700: '#33455c',
           800: '#22344a',
           900: '#16293e',
-          950: '#10243e',
+          950: 'var(--ink)',
         },
         text: {
           color: '{surface.950}',
@@ -167,6 +176,32 @@ export const Cyanotype = definePreset(Aura, {
         paddingX: '1rem',
         paddingY: '0.5rem',
         label: { fontWeight: '500' },
+      },
+      /**
+       * Every button in the app is solid, so `secondary` has to be a colour and
+       * not an absence of one. Aura fills it with `surface.100`, which on this
+       * palette is exactly `--paper` — a secondary button drawn on the page
+       * background is invisible, and reads as text a reader will not think to
+       * press. Filled with the rule wash instead, one step darker than the
+       * paper it sits on, so it is quieter than an ink action without ceasing
+       * to be a button.
+       */
+      colorScheme: {
+        light: {
+          root: {
+            secondary: {
+              background: '{surface.200}',
+              hoverBackground: '{surface.300}',
+              activeBackground: '{surface.400}',
+              borderColor: '{surface.200}',
+              hoverBorderColor: '{surface.300}',
+              activeBorderColor: '{surface.400}',
+              color: '{surface.900}',
+              hoverColor: '{surface.950}',
+              activeColor: '{surface.950}',
+            },
+          },
+        },
       },
     },
     // DataView supplies the list/grid plumbing and the paginator; the chrome
